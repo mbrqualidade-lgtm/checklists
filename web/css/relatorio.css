@@ -1,0 +1,104 @@
+/* Relatório em páginas A4 (794 x 1123 px), layout do relatório de auditoria com a identidade do app
+ * (grafite e dourado, Arial). Na impressão só as páginas saem. */
+.rel-medir { position: absolute; left: -20000px; top: 0; visibility: hidden; }
+body.modo-relatorio { background: #d9d8d4; }
+body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
+.rel-barra { position: sticky; top: var(--altura-topo, 0); z-index: 15; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+  padding: .5rem 1rem; background: var(--grafite-escuro); color: #fff; }
+.rel-info { font-size: .85rem; opacity: .9; flex: 1 1 220px; }
+.rel-paginas { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 16px 0 40px; }
+
+.rel-pag { width: 794px; height: 1123px; flex: none; position: relative; overflow: hidden; background: #fff; color: #1f1f21;
+  font-family: Arial, Helvetica, sans-serif; box-shadow: 0 2px 14px rgba(0, 0, 0, .25);
+  display: flex; flex-direction: column; padding: 40px 48px 36px; }
+.rel-pag * { box-sizing: border-box; }
+
+/* ----- capa ----- */
+.rel-capa { padding: 0; }
+.rel-faixa { height: 560px; flex: none; background: var(--grafite); color: #fff; padding: 56px 60px; display: flex; flex-direction: column;
+  justify-content: space-between; border-bottom: 8px solid var(--ouro); }
+.rel-logo { align-self: flex-start; background: #fff; border-radius: 10px; padding: 14px 18px; display: flex; }
+.rel-logo img { max-height: 90px; max-width: 260px; display: block; }
+.rel-rotulo { font-size: 14px; font-weight: bold; letter-spacing: 3px; text-transform: uppercase; color: var(--ouro); margin-bottom: 16px; }
+.rel-empresa { font-size: 70px; line-height: 1; font-weight: bold; letter-spacing: -1.5px; overflow-wrap: anywhere; }
+.rel-empresa.menor { font-size: 50px; }
+.rel-unidade { font-size: 30px; font-weight: bold; margin-top: 10px; color: var(--ouro-claro); }
+.rel-data { font-size: 20px; margin-top: 18px; opacity: .9; }
+.rel-capa-corpo { flex: 1; padding: 40px 60px 48px; display: flex; flex-direction: column; gap: 26px; }
+.rel-previa { align-self: flex-start; background: #fbf3d6; color: #8a6d0b; border: 1px solid #e5d38f; border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: bold; }
+.rel-placares { display: flex; gap: 18px; }
+.rel-placar { flex: 1 1 0; border-radius: 10px; padding: 16px 18px; text-align: center; }
+.rel-placar small { display: block; font-size: 12px; font-weight: bold; letter-spacing: 1.5px; text-transform: uppercase; opacity: .85; }
+.rel-placar strong { display: block; font-size: 46px; line-height: 1.15; }
+.rel-placar .classe { display: block; font-size: 18px; font-weight: bold; }
+.rel-placar em { display: block; font-style: normal; font-size: 12px; margin-top: 6px; }
+.rel-contagem { display: flex; border: 1px solid var(--linha); border-radius: 10px; }
+.rel-contagem div { flex: 1 1 0; text-align: center; padding: 10px 4px; border-left: 1px solid var(--linha); }
+.rel-contagem div:first-child { border-left: 0; }
+.rel-contagem strong { display: block; font-size: 24px; color: var(--grafite); }
+.rel-contagem span { font-size: 11px; color: var(--suave); }
+.rel-meta { margin-top: auto; border-top: 1px solid var(--linha); padding-top: 16px; }
+.rel-meta .k { font-size: 11px; font-weight: bold; letter-spacing: 1.6px; color: var(--ouro-escuro); margin-bottom: 6px; }
+.rel-meta .v { font-size: 17px; font-weight: bold; }
+.rel-meta .s { font-size: 13px; color: var(--suave); margin-top: 3px; }
+
+/* ----- páginas internas ----- */
+.rel-cab { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px;
+  border-bottom: 3px solid var(--ouro); min-height: 44px; }
+.rel-cab-e { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: bold; color: var(--grafite); }
+.rel-cab-e img { max-height: 30px; max-width: 90px; display: block; }
+.rel-cab-d { font-size: 12px; color: var(--suave); white-space: nowrap; }
+.rel-conteudo { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.rel-unid { flex: none; }
+.rel-t { font-size: 22px; font-weight: bold; color: var(--grafite); margin: 22px 0 8px; letter-spacing: -.3px; }
+.rel-area { font-size: 13px; font-weight: bold; letter-spacing: 1.2px; color: var(--ouro-escuro); margin: 16px 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--ouro-claro); }
+.rel-vazio { font-size: 14px; color: var(--suave); margin: 4px 0; }
+
+.rel-tabela { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rel-tabela th { background: var(--grafite); color: #fff; text-align: left; padding: 6px 7px; font-size: 12px; }
+.rel-tabela td { border-bottom: 1px solid var(--linha); padding: 5px 7px; }
+.rel-tabela th:not(:first-child), .rel-tabela td:not(:first-child) { text-align: center; width: 52px; }
+.rel-tabela th:nth-last-child(-n+2), .rel-tabela td.nota { width: 82px; }
+.rel-tabela td.nota { font-weight: bold; }
+.rel-tabela tfoot td { font-weight: bold; border-top: 2px solid var(--grafite); }
+.rel-nota-rodape { font-size: 11px; line-height: 1.45; color: var(--suave); margin: 8px 0 0; }
+
+.rel-ponto { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0 8px; }
+.rel-num { width: 34px; height: 26px; flex: none; background: var(--grafite); color: #fff; border-radius: 5px; display: flex; align-items: center;
+  justify-content: center; font-size: 13px; font-weight: bold; }
+.rel-tx { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
+.rel-desc { font-size: 14px; font-weight: bold; text-align: justify; }
+.rel-ref { font-size: 11px; font-weight: bold; color: var(--ouro-escuro); margin-top: 4px; }
+.rel-pergunta { font-size: 11.5px; color: var(--suave); }
+.rel-extra { margin-top: 3px; }
+.rel-fotos { display: grid; gap: 10px; margin: 0 0 10px 46px; }
+.rel-fotos.n1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.rel-fotos.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rel-fotos.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rel-fotos.n1 .rel-foto, .rel-fotos.n2 .rel-foto { aspect-ratio: 8 / 5; }
+.rel-foto { position: relative; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; background: #cfcdc7; display: flex; align-items: center; justify-content: center; }
+.rel-foto .fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(14px); transform: scale(1.2); }
+.rel-foto .inteira { position: relative; max-width: 100%; height: 100%; object-fit: contain; display: block; }
+.rel-foto.falta { font-size: 11px; color: var(--suave); text-align: center; padding: 8px; }
+
+.rel-linha { display: flex; gap: 10px; font-size: 12.5px; line-height: 1.4; padding: 5px 0; border-bottom: 1px solid var(--linha); }
+.rel-linha b { flex: none; width: 36px; color: var(--grafite); }
+.rel-assin { width: 300px; margin-top: 56px; }
+.rel-assin .lin { border-top: 1px solid var(--suave); height: 8px; }
+.rel-assin .nome { font-size: 14px; font-weight: bold; }
+.rel-assin .cargo { font-size: 10px; font-weight: bold; letter-spacing: 1.4px; color: var(--ouro-escuro); margin-top: 4px; }
+
+/* logo no cadastro */
+.campo-logo { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.logo-previa { max-height: 60px; max-width: 180px; border: 1px solid var(--linha); border-radius: 6px; padding: 4px; background: #fff; }
+.logo-lista { max-height: 28px; max-width: 80px; vertical-align: middle; margin-right: .5rem; }
+
+@page { size: 210mm 297mm; margin: 0; }
+@media print {
+  html, body, body.modo-relatorio { background: #fff; margin: 0; }
+  body.modo-relatorio #topo, body.modo-relatorio .faixa-rede, body.modo-relatorio .rel-barra, body.modo-relatorio #aviso { display: none !important; }
+  .rel-paginas { display: block; padding: 0; zoom: 1 !important; }
+  .rel-pag { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
+  .rel-pag:last-child { break-after: auto; page-break-after: auto; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

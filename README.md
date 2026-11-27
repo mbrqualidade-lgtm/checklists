@@ -15,6 +15,7 @@ Plataforma leve de checklists de boas práticas: preenchimento por toques no cel
 | `servidor/Codigo.gs` | Servidor: Google Apps Script dentro da planilha "Checklists - dados" |
 | `servidor/PASSO_A_PASSO.md` | Como criar a planilha e publicar o script |
 | `web/js/telas.js`, `visita.js`, `cadastros.js` | Telas |
+| `web/js/relatorio.js`, `web/css/relatorio.css` | Relatório em páginas A4; "Salvar PDF" usa a impressão do navegador |
 | `web/sw.js` | Modo offline (trocar `VERSAO` a cada publicação) |
 | `modelos/` | Modelos de checklist e cadastros de exemplo (ficam só no computador) |
 | `ferramentas/modelo_para_excel.py` | Gera a planilha de revisão a partir de um modelo |
@@ -32,7 +33,7 @@ Abrir `http://localhost:8090/web/`. No primeiro acesso, criar o administrador; e
 
 ## Ainda não feito (próximas etapas)
 
-- Fotos (câmera/galeria, redução, marcação), anexos.
-- Relatório em PDF no layout do relatório de auditoria, envio por e-mail.
+- Marcação nas fotos, anexos.
+- Envio do relatório por e-mail.
 - Histórico de não conformidades entre visitas (persiste/resolvida), sugestões de frases, painel por loja.
 - QR code da unidade.

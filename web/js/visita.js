@@ -436,6 +436,6 @@
       h('div', { class: 'botoes' },
         h('button', { class: 'btn secundario', onclick: () => App.ir('#/inicio') }, 'Voltar ao início'),
         podeEditar(v) || emOutroAparelho(v) ? h('button', { class: 'btn primario', onclick: () => App.ir(`#/visita/${v.id}`) }, 'Continuar preenchendo') : null,
-        h('button', { class: 'btn secundario', disabled: true, title: 'Entra na próxima etapa' }, 'Relatório em PDF (próxima etapa)')));
+        h('button', { class: 'btn ouro', onclick: () => App.ir(`#/relatorio/${v.id}`) }, v.status === 'FECHADA' ? 'Relatório em PDF' : 'Prévia do relatório')));
   });
 })();

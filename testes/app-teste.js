@@ -7,7 +7,7 @@
   });
   const gs = await (await fetch('../servidor/Codigo.gs', { cache: 'no-store' })).text();
   await carregar(URL.createObjectURL(new Blob([gs], { type: 'text/javascript' })));
-  for (const f of ['config', 'nota', 'db', 'servidor', 'dados', 'sinc', 'fotos', 'app', 'telas', 'visita', 'cadastros', 'ajuda', 'iniciar']) {
+  for (const f of ['config', 'nota', 'db', 'servidor', 'dados', 'sinc', 'fotos', 'app', 'telas', 'visita', 'cadastros', 'relatorio', 'ajuda', 'iniciar']) {
     await carregar(`../web/js/${f}.js?t=${Date.now()}`);
   }
 

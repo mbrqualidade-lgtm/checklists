@@ -13,8 +13,10 @@
       if (c.tipo === 'textarea') el = h('textarea', { rows: c.linhas || 4 }, c.valor || '');
       else if (c.tipo === 'select') el = h('select', null, c.opcoes.map(([v, t]) => h('option', { value: v, selected: v === c.valor }, t)));
       else if (c.tipo === 'checkbox') el = h('input', { type: 'checkbox', checked: !!c.valor });
+      else if (c.tipo === 'logo') el = campoLogo(c.valor);
       else el = h('input', { type: c.tipo || 'text', value: c.valor || '', autocomplete: c.tipo === 'password' ? 'new-password' : 'off' });
       inputs[c.nome] = el;
+      if (c.tipo === 'logo') return h('div', { class: 'campo' }, h('span', null, c.rotulo), el); // div: um label abriria a escolha de arquivo a cada toque
       return c.tipo === 'checkbox' ? h('label', { class: 'opcao' }, el, c.rotulo) : Telas.campo(c.rotulo, el, c.dica);
     });
     const fundo = h('div', { class: 'modal-fundo' });
@@ -25,7 +27,7 @@
       erro.textContent = '';
       salvar.disabled = true;
       const valores = {};
-      for (const [k, el] of Object.entries(inputs)) valores[k] = el.type === 'checkbox' ? el.checked : el.value;
+      for (const [k, el] of Object.entries(inputs)) valores[k] = el.type === 'checkbox' ? el.checked : el.classList.contains('campo-logo') ? el.dataset.valor || '' : el.value;
       try { await aoSalvar(valores); fechar(); App.mostrar(); }
       catch (ex) { erro.textContent = ex.message; salvar.disabled = false; }
     } },
@@ -34,6 +36,80 @@
     document.body.appendChild(fundo);
     const primeiro = fundo.querySelector('input:not([type=checkbox]),textarea,select');
     if (primeiro) primeiro.focus();
+  }
+
+  /* Logo do estabelecimento: reduzido no aparelho (lado maior 600 px) e guardado dentro do próprio
+   * cadastro (texto data:...), assim desce para todos os aparelhos e sai no relatório sem internet. */
+  const LOGO_LADO = 600;
+  async function reduzirLogo(arquivo) {
+    const url = URL.createObjectURL(arquivo);
+    try {
+      const img = await new Promise((ok, erro) => {
+        const i = new Image();
+        i.onload = () => ok(i);
+        i.onerror = () => erro(new Error('Não foi possível abrir a imagem do logo.'));
+        i.src = url;
+      });
+      const [x0, y0, w0, h0] = recorte(img);
+      const f = Math.min(1, LOGO_LADO / Math.max(w0, h0));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w0 * f));
+      c.height = Math.max(1, Math.round(h0 * f));
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, x0, y0, w0, h0, 0, 0, c.width, c.height);
+      let dados = c.toDataURL('image/png'); // PNG mantém o fundo transparente
+      if (dados.length > 200000) { // grande demais: JPEG sobre fundo branco
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        dados = c.toDataURL('image/jpeg', 0.85);
+      }
+      return dados;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
+  /* Área útil do logo: tira as margens transparentes ou brancas (muitos logos vêm com sobra em volta). */
+  function recorte(img) {
+    const W = img.naturalWidth, H = img.naturalHeight;
+    try {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      const vazio = (i) => d[i + 3] < 16 || (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245);
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (vazio((y * W + x) * 4)) continue;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      if (x1 < 0) return [0, 0, W, H];
+      const m = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03); // pequena folga
+      x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(W - 1, x1 + m); y1 = Math.min(H - 1, y1 + m);
+      return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+    } catch (e) { return [0, 0, W, H]; }
+  }
+
+  function campoLogo(valor) {
+    const caixa = h('div', { class: 'campo-logo' });
+    caixa.dataset.valor = valor || '';
+    const arq = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try { caixa.dataset.valor = await reduzirLogo(f); desenhar(); }
+      catch (ex) { U.aviso(ex.message, 'erro'); }
+    } });
+    function desenhar() {
+      const v = caixa.dataset.valor;
+      caixa.replaceChildren(
+        v ? h('img', { class: 'logo-previa', src: v, alt: 'Logo' }) : h('span', { class: 'dica' }, 'Sem logo'),
+        h('button', { class: 'btn secundario pequeno', type: 'button', onclick: () => arq.click() }, v ? 'Trocar logo' : 'Escolher logo'),
+        v ? h('button', { class: 'link perigo', type: 'button', onclick: () => { caixa.dataset.valor = ''; desenhar(); } }, 'Tirar') : null,
+        arq);
+    }
+    desenhar();
+    return caixa;
   }
 
   /* ---------- modelos ---------- */
@@ -89,10 +165,11 @@
     const [ests, unis] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades')]);
     const editarEst = (e = {}) => formulario(e.id ? 'Editar estabelecimento' : 'Novo estabelecimento', [
       { nome: 'nome', rotulo: 'Nome do estabelecimento', valor: e.nome },
+      { nome: 'logo', rotulo: 'Logo (sai no relatório)', tipo: 'logo', valor: e.logo },
       { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', valor: e.id ? e.ativo !== false : true },
     ], async (x) => {
       if (!x.nome.trim()) throw new Error('Informe o nome.');
-      await Dados.salvar('estabelecimentos', { ...e, nome: x.nome.trim(), ativo: x.ativo });
+      await Dados.salvar('estabelecimentos', { ...e, nome: x.nome.trim(), logo: x.logo || '', ativo: x.ativo });
     });
     const editarUni = (est, u = {}) => formulario(u.id ? `Editar unidade (${est.nome})` : `Nova unidade (${est.nome})`, [
       { nome: 'nome', rotulo: 'Nome da unidade', valor: u.nome },
@@ -112,7 +189,7 @@
       h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => editarEst() }, '＋ Novo estabelecimento')),
       ests.length ? U.ordenar(ests, 'nome').map((e) => h('section', { class: 'cartao' + (e.ativo === false ? ' inativo' : '') },
         h('div', { class: 'linha-titulo' },
-          h('h2', null, e.nome, e.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null),
+          h('h2', null, e.logo ? h('img', { class: 'logo-lista', src: e.logo, alt: '' }) : null, e.nome, e.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null),
           h('div', null,
             h('button', { class: 'link', onclick: () => editarEst(e) }, 'Editar'),
             h('button', { class: 'btn secundario pequeno', onclick: () => editarUni(e) }, '＋ Unidade'))),
@@ -193,5 +270,5 @@
           } }, u.ativo ? 'Desativar' : 'Reativar'))))));
   }
 
-  window.Cadastros = { importarModelo, validarModelo };
+  window.Cadastros = { importarModelo, validarModelo, reduzirLogo };
 })();

@@ -49,6 +49,12 @@
       'Classificação: até 49,99% Crítico; até 69,99% Baixo; até 89,99% Médio; 90% ou mais Alto.',
       'Se houver item grave ou gravíssimo não conforme, a classificação fica no máximo em Médio (a nota em % não muda).',
     ] },
+    { titulo: 'Relatório em PDF', blocos: [
+      'Na tela de resultado da avaliação, toque em "Relatório em PDF" (com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia).',
+      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, os itens não avaliados e o nome de quem avaliou.',
+      'Toque em "Salvar PDF" e, na janela que abre, escolha "Salvar como PDF" como impressora. No celular Android: em "Selecionar uma impressora", escolha "Salvar como PDF" e toque no botão de baixar. O nome do arquivo já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01).',
+      'O botão "Salvar PDF" só libera depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
+    ] },
     { titulo: 'Internet e sincronização', blocos: [
       'O app funciona sem internet. Tudo fica guardado no aparelho e é enviado quando a internet volta.',
       'No topo aparece a situação:',
@@ -61,6 +67,7 @@
       'Se o aparelho anterior tinha respostas ainda não enviadas, elas entram quando ele se conectar. Numa pergunta respondida nos dois, vale a do aparelho atual.',
     ] },
     { titulo: 'Cadastros (administrador)', admin: true, blocos: [
+      'Logo: em Editar estabelecimento, "Escolher logo". O app corta as sobras em volta, reduz a imagem e guarda junto com o cadastro; o logo sai na capa e no alto de cada página do relatório.',
       'Unidades e áreas: cadastre o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
       'Checklists: importados a partir de um arquivo preparado da planilha revisada. Avaliações já começadas guardam a versão com que foram abertas.',
       'Usuários: crie avaliadores (preenchem checklists) e administradores (também cadastram). "Trocar senha" cria uma senha nova. "Desativar" corta o acesso em todos os aparelhos; nada do que a pessoa fez é apagado.',

@@ -180,7 +180,7 @@
         modelo_id: mod.id,
         modelo: { nome: mod.nome, secoes: mod.secoes, classificacao: mod.classificacao, pesos: mod.pesos, trava: mod.trava || null, orientacao: mod.orientacao || '' },
         usa_peso: true, // a nota sai sempre com e sem peso; o campo fica só por compatibilidade
-        usuario: s.login, aparelho: Dados.aparelho(),
+        usuario: s.login, usuario_nome: s.nome || s.login, aparelho: Dados.aparelho(),
         respostas: {}, observacoes: [], resultado: null,
       });
       App.ir(`#/visita/${v.id}`);
