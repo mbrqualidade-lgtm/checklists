@@ -52,8 +52,10 @@
     { titulo: 'Relatório em PDF', blocos: [
       'Na tela de resultado da avaliação, toque em "Relatório em PDF" (com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia).',
       'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, os itens não avaliados e o nome de quem avaliou.',
-      'Toque em "Salvar PDF" e, na janela que abre, escolha "Salvar como PDF" como impressora. No celular Android: em "Selecionar uma impressora", escolha "Salvar como PDF" e toque no botão de baixar. O nome do arquivo já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01).',
-      'O botão "Salvar PDF" só libera depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
+      'Toque em "Baixar PDF": o app monta o arquivo (leva alguns segundos; o andamento aparece ao lado) e ele vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
+      'No celular aparece também "Compartilhar": manda o PDF direto para o Google Drive, WhatsApp, e-mail etc.',
+      'Os botões só liberam depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
+      'No PDF, as páginas são imagens: o texto não pode ser selecionado nem copiado.',
     ] },
     { titulo: 'Internet e sincronização', blocos: [
       'O app funciona sem internet. Tudo fica guardado no aparelho e é enviado quando a internet volta.',

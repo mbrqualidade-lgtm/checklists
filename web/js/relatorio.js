@@ -1,6 +1,6 @@
 /* Relatório da avaliação em páginas A4, no layout do relatório de auditoria do Marcelo
  * (capa com faixa, cabeçalho com logo e "Página X de Y", pontos numerados por área com fotos).
- * O PDF sai do próprio navegador: botão "Salvar PDF" abre a impressão, e lá se escolhe "Salvar como PDF".
+ * O PDF é montado pelo próprio app (web/js/pdf.js): cada página vira uma imagem numa página A4.
  * Nada é enviado a outro serviço; as fotos vêm do aparelho (ou são baixadas do servidor, se faltarem). */
 (function () {
   'use strict';
@@ -62,10 +62,35 @@
 
     /* ---------- barra (some na impressão) ---------- */
     const info = h('span', { class: 'rel-info' }, 'Preparando as fotos…');
-    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => window.print() }, 'Salvar PDF');
+    // O app monta o PDF sozinho (a impressão do navegador gerou PDF vazio no celular em 27/11/2026).
+    let pdfPronto = null; // guardado para "Compartilhar" não montar de novo
+    async function obterPdf() {
+      if (pdfPronto) return pdfPronto;
+      const lista = [...paginas.querySelectorAll('.rel-pag')];
+      pdfPronto = await Pdf.gerar(lista, nomeArquivo(v), (i, t) => { info.textContent = `Montando o PDF: página ${i + 1} de ${t}…`; });
+      return pdfPronto;
+    }
+    async function acao(fn) {
+      const antes = info.textContent;
+      botoesPdf.forEach((b) => { b.disabled = true; });
+      try { await fn(); info.textContent = antes; }
+      catch (e) { if (e && e.name === 'AbortError') info.textContent = antes; else { console.error(e); info.textContent = 'Não foi possível gerar o PDF: ' + (e.message || e); } }
+      finally { botoesPdf.forEach((b) => { b.disabled = false; }); }
+    }
+    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => acao(async () => {
+      const blob = await obterPdf();
+      Pdf.baixar(blob, nomeArquivo(v) + '.pdf');
+      U.aviso(`PDF baixado (${Math.round(blob.size / 1024)} KB). Está na pasta Downloads.`);
+    }) }, 'Baixar PDF');
+    const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }));
+    const botaoComp = podeCompartilhar ? h('button', { class: 'btn secundario', disabled: true, onclick: () => acao(async () => {
+      const blob = await obterPdf();
+      await navigator.share({ files: [new File([blob], nomeArquivo(v) + '.pdf', { type: 'application/pdf' })], title: nomeArquivo(v) });
+    }) }, 'Compartilhar') : null;
+    const botoesPdf = [botaoPdf, botaoComp].filter(Boolean);
     const barra = h('div', { class: 'rel-barra' },
       h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, '◀ Voltar'),
-      botaoPdf, info);
+      ...botoesPdf, info);
     const paginas = h('div', { class: 'rel-paginas' });
     const raiz = h('div', { class: 'rel' }, barra, paginas);
     // Para medir a altura do que cabe em cada página, a montagem precisa estar na tela (fora da vista).
@@ -253,10 +278,10 @@
         await new Promise((ok) => setTimeout(ok, 250));
       await Promise.all(imagens);
       const faltam = paginas.querySelectorAll('.rel-foto.falta').length;
-      botaoPdf.disabled = false;
+      botoesPdf.forEach((b) => { b.disabled = false; });
       info.textContent = `${todas.length} ${todas.length === 1 ? 'página' : 'páginas'}` +
         (faltam ? ` · ${faltam} ${faltam === 1 ? 'foto não disponível' : 'fotos não disponíveis'} neste aparelho` : '') +
-        ' · Em "Salvar PDF", escolha "Salvar como PDF" como impressora.';
+        (podeCompartilhar ? ' · "Compartilhar" manda para o Drive, WhatsApp ou e-mail.' : '');
     });
 
     return raiz;
