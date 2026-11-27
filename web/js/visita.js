@@ -16,10 +16,61 @@
     return v.status === 'ABERTA' && s && v.usuario === s.login && v.aparelho === Dados.aparelho();
   }
 
+  /* Busca no aparelho; se não estiver, tenta trazer do servidor antes de desistir. */
+  async function obterVisita(id) {
+    let v = await Dados.obter('visitas', id);
+    if (!v && Servidor.ativo() && Dados.sessao() && Dados.sessao().token) { await Sinc.agora(); v = await Dados.obter('visitas', id); }
+    if (!v) throw new Error('Avaliação não encontrada neste aparelho.');
+    return v;
+  }
+
+  /* Avaliação minha, aberta, mas que está em outro aparelho (celular x computador). */
+  function emOutroAparelho(v) {
+    const s = Dados.sessao();
+    return Servidor.ativo() && v.status === 'ABERTA' && s && v.usuario === s.login && v.aparelho !== Dados.aparelho();
+  }
+
+  function telaOutroAparelho(v) {
+    const erro = h('p', { class: 'msg-erro', role: 'alert' });
+    const botao = h('button', { class: 'btn primario grande', onclick: async () => {
+      erro.textContent = '';
+      botao.disabled = true;
+      try { await continuarAqui(v.id); } catch (e) { erro.textContent = e.message; botao.disabled = false; }
+    } }, 'Continuar neste aparelho');
+    const p = Nota.progresso(v.modelo, v.respostas);
+    return h('div', { class: 'pagina estreita' }, h('div', { class: 'cartao' },
+      h('h1', null, 'Avaliação aberta em outro aparelho'),
+      h('p', null, `${v.estabelecimento_nome} · ${v.unidade_nome} · ${U.data(v.data)}`),
+      Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas (até a última sincronização)`),
+      h('p', null, 'Você pode continuar aqui. O outro aparelho passa a só visualizar. Se ele tiver respostas que ainda não enviou (por estar sem internet), elas são juntadas quando ele sincronizar; numa pergunta respondida nos dois, vale a deste aparelho.'),
+      erro,
+      h('div', { class: 'botoes' },
+        h('button', { class: 'btn secundario', onclick: () => App.ir('#/inicio') }, 'Voltar'),
+        h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, 'Só ver'),
+        botao)));
+  }
+
+  async function continuarAqui(id) {
+    if (Dados.semToken()) throw new Error('Entre de novo com internet (Sair e Entrar) para continuar a avaliação neste aparelho.');
+    if (!navigator.onLine) throw new Error('Precisa de internet para trazer as últimas respostas do outro aparelho.');
+    await Sinc.agora(); // traz a versão mais nova
+    const v = await Dados.obter('visitas', id);
+    if (v.status !== 'ABERTA') { U.aviso('Essa avaliação já foi fechada.'); App.ir(`#/resultado/${id}`); return; }
+    v.posse = (Number(v.posse) || 0) + 1; // o servidor usa para saber qual aparelho vale
+    v.aparelho = Dados.aparelho();
+    await Dados.salvar('visitas', v);
+    await Sinc.agora();
+    const f = await DB.obter('fila', 'visitas:' + id);
+    if (f && f.erro) throw new Error(f.erro);
+    if (f) throw new Error('Não foi possível falar com o servidor. Tente de novo.');
+    U.aviso('A avaliação agora está neste aparelho.');
+    App.mostrar();
+  }
+
   /* ================= preenchimento ================= */
   App.registrar('visita', async (id, pagParam) => {
-    const v = await Dados.obter('visitas', id);
-    if (!v) throw new Error('Avaliação não encontrada neste aparelho.');
+    const v = await obterVisita(id);
+    if (emOutroAparelho(v)) return telaOutroAparelho(v);
     if (!podeEditar(v)) { setTimeout(() => App.ir(`#/resultado/${id}`)); return h('div'); }
 
     const nSecoes = v.modelo.secoes.length;      // última página = observações gerais
@@ -27,8 +78,9 @@
     let pag = Math.min(Number(pagParam ?? sessionStorage.getItem(chavePag) ?? 0) || 0, nSecoes);
     let pendentes = [];
 
-    const gravar = U.debounce(() => Dados.salvar('visitas', v), 400);
-    const gravarJa = () => Dados.salvar('visitas', v);
+    let transferida = false; // passou para outro aparelho (ou foi fechada lá): para de gravar daqui
+    const gravar = U.debounce(() => { if (!transferida) Dados.salvar('visitas', v); }, 400);
+    const gravarJa = async () => { if (!transferida) await Dados.salvar('visitas', v); };
 
     const raiz = h('div', { class: 'preencher' });
     const cabecalho = h('div', { class: 'cabecalho-visita' });
@@ -42,7 +94,7 @@
         h('div', { class: 'cab-linha' },
           h('div', null,
             h('div', { class: 'cab-unidade' }, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
-            h('div', { class: 'cab-modelo' }, `${v.modelo.nome}${v.variante_nome ? ' — ' + v.variante_nome : ''} · ${U.data(v.data)}`)),
+            h('div', { class: 'cab-modelo' }, `${v.modelo.nome} · ${U.data(v.data)}`)),
           h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair')),
         Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`));
     }
@@ -137,7 +189,7 @@
         h('div', { class: 'item-cab' },
           h('span', { class: 'item-num' }, it.n),
           h('p', { class: 'item-texto' }, it.texto, it.obrigatoria ? h('span', { class: 'obrig', title: 'Obrigatória' }, ' *') : null),
-          v.usa_peso ? h('span', { class: `peso p${it.peso}`, title: 'Peso ' + it.peso }, ROTULO_PESO[it.peso] || 'Peso ' + it.peso) : null),
+          Nota.temPeso(v.modelo) ? h('span', { class: `peso p${it.peso}`, title: 'Peso ' + it.peso }, ROTULO_PESO[it.peso] || 'Peso ' + it.peso) : null),
         h('div', { class: 'respostas', role: 'radiogroup', 'aria-label': 'Resposta do item ' + it.n },
           BOTOES.map((b) => h('button', {
             class: `resp resp-${b.r}${x.r === b.r ? ' marcada' : ''}`, role: 'radio', 'aria-checked': String(x.r === b.r), title: b.rotulo,
@@ -257,18 +309,45 @@
         return;
       }
       desenharCorpo(); // tira a caixa de pendências, se havia
-      const res = Nota.calcular(v.modelo, v.usa_peso, v.respostas);
+      const ambas = Nota.ambas(v.modelo, v.respostas);
+      const res = ambas.com;
       const t = res.total;
-      const texto = `Nota ${U.pct(t.nota)}${t.classificacao ? ' (' + t.classificacao + (t.travada ? ', limitada por item grave' : '') + ')' : ''}. ` +
+      const descr = (x) => `${U.pct(x.nota)}${x.classificacao ? ' (' + x.classificacao + (x.travada ? ', limitada por item grave' : '') + ')' : ''}`;
+      const texto = (ambas.temPeso ? `Nota com peso ${descr(t)}; sem peso ${descr(ambas.sem.total)}. ` : `Nota ${descr(t)}. `) +
         `${t.c} conformes, ${t.nc} não conformes, ${t.na} não aplicáveis` +
         (t.nav ? `, ${t.nav} não avaliados (aparecem no relatório)` : '') + '. Depois de fechada, a avaliação não pode mais ser editada.';
       if (!(await U.confirmar('Fechar a avaliação?', texto, 'Fechar avaliação'))) return;
       v.resultado = res;
+      v.resultado_sem = ambas.sem;
       v.status = 'FECHADA';
       await gravarJa();
       sessionStorage.removeItem(chavePag);
       App.ir(`#/resultado/${v.id}`);
     }
+
+    /* Chegou do servidor uma versão desta avaliação (outro aparelho). */
+    function aoReceber(e) {
+      if (!document.body.contains(raiz)) { window.removeEventListener('checklists:recebido', aoReceber); return; }
+      const { tabela, reg } = e.detail;
+      if (tabela !== 'visitas' || reg.id !== v.id) return;
+      if (reg.aparelho !== Dados.aparelho() || reg.status !== 'ABERTA') {
+        window.removeEventListener('checklists:recebido', aoReceber);
+        transferida = true;
+        U.aviso(reg.status !== 'ABERTA' ? 'Esta avaliação foi fechada em outro aparelho.' : 'Esta avaliação passou para outro aparelho.', 'erro');
+        App.ir(`#/visita/${v.id}`);
+        return;
+      }
+      // Acrescenta respostas e observações que só a outra versão tem (nunca troca o que já está aqui).
+      let mudou = false;
+      for (const [n, x] of Object.entries(reg.respostas || {})) {
+        if (x && x.r && !(v.respostas[n] && v.respostas[n].r)) { v.respostas[n] = x; mudou = true; }
+      }
+      const ids = new Set(v.observacoes.map((o) => o.id));
+      for (const o of reg.observacoes || []) if (o.id && !ids.has(o.id)) { v.observacoes.push(o); mudou = true; }
+      if (mudou && !document.activeElement.matches('textarea, input')) { desenharCabecalho(); desenharCorpo(); desenharRodape(); }
+      else if (mudou) desenharCabecalho();
+    }
+    window.addEventListener('checklists:recebido', aoReceber);
 
     desenharCabecalho();
     desenharCorpo();
@@ -278,10 +357,16 @@
 
   /* ================= resultado ================= */
   App.registrar('resultado', async (id) => {
-    const v = await Dados.obter('visitas', id);
-    if (!v) throw new Error('Avaliação não encontrada neste aparelho.');
-    const res = v.resultado || Nota.calcular(v.modelo, v.usa_peso, v.respostas);
-    const t = res.total;
+    const v = await obterVisita(id);
+    const ambas = Nota.ambas(v.modelo, v.respostas);
+    const res = ambas.com, sem = ambas.sem;
+    const t = res.total, ts = sem.total;
+    const placar = (x, rotulo) => h('div', { class: 'placar-nota ' + U.corClassificacao(x.classificacao) },
+      rotulo ? h('small', null, rotulo) : null,
+      h('strong', null, U.pct(x.nota)),
+      h('span', null, x.classificacao || 'Sem itens avaliados'),
+      x.travada ? h('div', { class: 'trava' }, `Limitada a ${x.classificacao}: ${x.graves} ${x.graves === 1 ? 'item grave não conforme' : 'itens graves não conformes'}`) : null);
+    const celNota = (x) => h('td', { class: 'nota-cel ' + U.corClassificacao(x.classificacao) }, U.pct(x.nota));
 
     // Não conformidades e observações agrupadas por área (ordem das áreas da unidade).
     const ncs = [];
@@ -320,24 +405,21 @@
       h('div', { class: 'cartao placar' },
         h('div', null,
           h('div', { class: 'cab-unidade' }, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
-          h('div', { class: 'cab-modelo' }, `${v.modelo.nome}${v.variante_nome ? ' — ' + v.variante_nome : ''}`),
+          h('div', { class: 'cab-modelo' }, v.modelo.nome),
           h('div', { class: 'cab-modelo' }, `Visita de ${U.data(v.data)} · avaliador: ${v.usuario}`),
           v.status !== 'FECHADA' ? h('span', { class: 'etiqueta' }, 'Em andamento') : null),
-        h('div', { class: 'placar-nota ' + U.corClassificacao(t.classificacao) },
-          h('strong', null, U.pct(t.nota)),
-          h('span', null, t.classificacao || 'Sem itens avaliados'),
-          t.travada ? h('div', { class: 'trava' }, `Limitada a ${t.classificacao}: ${t.graves} ${t.graves === 1 ? 'item grave não conforme' : 'itens graves não conformes'}`) : null)),
+        h('div', { class: 'placares' }, placar(t, ambas.temPeso ? 'Com peso' : ''), ambas.temPeso ? placar(ts, 'Sem peso') : null)),
       h('section', { class: 'cartao' },
         h('h2', null, 'Nota por seção'),
         h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela' },
-          h('thead', null, h('tr', null, ['Seção', 'C', 'NC', 'N/A', 'N/Av', 'Nota'].map((c) => h('th', null, c)))),
-          h('tbody', null, res.secoes.map((s) => h('tr', null,
+          h('thead', null, h('tr', null, ['Seção', 'C', 'NC', 'N/A', 'N/Av', ...(ambas.temPeso ? ['Com peso', 'Sem peso'] : ['Nota'])].map((c) => h('th', null, c)))),
+          h('tbody', null, res.secoes.map((s, i) => h('tr', null,
             h('td', null, `${s.n}. ${s.nome}`), h('td', null, s.c), h('td', null, s.nc), h('td', null, s.na), h('td', null, s.nav),
-            h('td', { class: 'nota-cel ' + U.corClassificacao(s.classificacao) }, U.pct(s.nota))))),
+            celNota(s), ambas.temPeso ? celNota(sem.secoes[i]) : null))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), h('td', null, t.c), h('td', null, t.nc), h('td', null, t.na), h('td', null, t.nav),
-            h('td', { class: 'nota-cel ' + U.corClassificacao(t.classificacao) }, U.pct(t.nota)))))),
-        h('p', { class: 'dica' }, v.usa_peso
-          ? 'Nota = soma dos pesos dos itens conformes ÷ soma dos pesos dos itens avaliados. Não aplicável e não avaliado ficam fora da conta.'
+            celNota(t), ambas.temPeso ? celNota(ts) : null)))),
+        h('p', { class: 'dica' }, ambas.temPeso
+          ? 'Com peso = soma dos pesos dos itens conformes ÷ soma dos pesos dos itens avaliados. Sem peso = itens conformes ÷ itens avaliados. Não aplicável e não avaliado ficam fora da conta.'
           : 'Nota = itens conformes ÷ itens avaliados. Não aplicável e não avaliado ficam fora da conta.',
           v.modelo.trava ? ` Com item grave não conforme, a classificação fica no máximo em ${v.modelo.trava.classificacao_maxima} (a nota em % não muda).` : '')),
       blocoPorArea(ncs, 'Não conformidades por área', 'Nenhuma não conformidade.'),
@@ -347,7 +429,7 @@
         h('ul', { class: 'nao-avaliados' }, naoAvaliados.map((it) => h('li', null, `${it.n} — ${it.texto}`)))) : null,
       h('div', { class: 'botoes' },
         h('button', { class: 'btn secundario', onclick: () => App.ir('#/inicio') }, 'Voltar ao início'),
-        podeEditar(v) ? h('button', { class: 'btn primario', onclick: () => App.ir(`#/visita/${v.id}`) }, 'Continuar preenchendo') : null,
+        podeEditar(v) || emOutroAparelho(v) ? h('button', { class: 'btn primario', onclick: () => App.ir(`#/visita/${v.id}`) }, 'Continuar preenchendo') : null,
         h('button', { class: 'btn secundario', disabled: true, title: 'Entra na próxima etapa' }, 'Relatório em PDF (próxima etapa)')));
   });
 })();

@@ -1,12 +1,12 @@
 /* Banco do aparelho (IndexedDB). O app sempre lê e grava aqui, com ou sem internet.
- * A sincronização com a planilha do Google (Apps Script) entra numa etapa seguinte
- * e vai ler/gravar nestas mesmas tabelas. */
+ * A sincronização com a planilha do Google (sinc.js) lê e grava nestas mesmas tabelas;
+ * a tabela "fila" guarda o que ainda falta enviar. */
 (function (raiz) {
   'use strict';
 
   const NOME = 'checklists';
-  const VERSAO = 1;
-  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas'];
+  const VERSAO = 2; // 2: tabela 'fila' (o que falta enviar ao servidor)
+  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas', 'fila'];
   let conexao;
 
   function abrir() {
@@ -17,7 +17,12 @@
         const db = req.result;
         for (const t of TABELAS) if (!db.objectStoreNames.contains(t)) db.createObjectStore(t, { keyPath: 'id' });
       };
-      req.onsuccess = () => ok(req.result);
+      req.onsuccess = () => {
+        // Se outra aba abrir uma versão nova do app, esta fecha o banco e recarrega (senão a outra trava).
+        req.result.onversionchange = () => { req.result.close(); location.reload(); };
+        ok(req.result);
+      };
+      req.onblocked = () => console.warn('Banco do aparelho esperando outra aba do app fechar.');
       req.onerror = () => erro(req.error);
     });
     return conexao;

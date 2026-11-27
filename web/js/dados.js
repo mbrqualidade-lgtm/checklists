@@ -1,7 +1,9 @@
 /* Regras de gravação, login e sessão.
  *
  * Login com usuário e senha próprios (não usa conta Google das pessoas).
- * Senha guardada só como "hash" PBKDF2-SHA256 com sal; nunca a senha em si.
+ * A senha nunca é guardada nem enviada: o aparelho calcula uma chave PBKDF2-SHA256 (com sal) e
+ * guarda/envia só o "verificador" (SHA-256 da chave). O servidor confere a chave contra o verificador.
+ * Com servidor: o login vale em todos os aparelhos; sem internet, entra quem já entrou antes neste aparelho.
  * Autoria: cada registro guarda só QUEM fez (login), sem data e hora junto na tela.
  */
 (function (raiz) {
@@ -14,12 +16,30 @@
   function hex(buf) { return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
   function deHex(s) { return new Uint8Array(s.match(/../g).map((x) => parseInt(x, 16))); }
 
+  /* Devolve { sal, hash } — "hash" é a chave PBKDF2 (só existe na memória, nunca é gravada). */
   async function hashSenha(senha, salHex) {
     if (!crypto.subtle) throw new Error('Este endereço não permite login seguro. Abra o app pelo endereço https.');
     const sal = salHex ? deHex(salHex) : crypto.getRandomValues(new Uint8Array(16));
     const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveBits']);
     const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: ITERACOES }, chave, 256);
     return { sal: hex(sal), hash: hex(bits) };
+  }
+
+  async function sha256(texto) {
+    return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto)));
+  }
+
+  /* Sal novo + verificador para gravar no cadastro do usuário. */
+  async function credencial(senha) {
+    const { sal, hash } = await hashSenha(senha);
+    return { sal, verificador: await sha256(hash) };
+  }
+
+  /* Confere a senha com o que está guardado neste aparelho. */
+  async function senhaConfere(u, senha) {
+    const { hash } = await hashSenha(senha || '', u.sal);
+    if (u.verificador) return (await sha256(hash)) === u.verificador;
+    return !!u.hash && hash === u.hash; // formato antigo (antes do servidor)
   }
 
   function erroSenha(senha, login) {
@@ -37,8 +57,15 @@
   function sessao() {
     try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO)); } catch (e) { return null; }
   }
-  function sair() { localStorage.removeItem(CHAVE_SESSAO); }
+  function gravarSessao(s) { localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s)); return s; }
+  function sair() {
+    const s = sessao();
+    localStorage.removeItem(CHAVE_SESSAO);
+    if (s && s.token && Servidor.ativo()) Servidor.chamar('sair', { token: s.token }).catch(() => {});
+  }
   function ehAdmin() { const s = sessao(); return !!(s && s.perfil === 'ADMIN'); }
+  /* Sessão aberta sem internet: funciona, mas só sincroniza depois de entrar de novo com internet. */
+  function semToken() { const s = sessao(); return !!(s && Servidor.ativo() && !s.token); }
 
   /* ---------- aparelho ---------- */
   function aparelho() {
@@ -50,37 +77,75 @@
   /* ---------- usuários ---------- */
   async function temUsuarios() { return (await DB.listar('usuarios')).length > 0; }
 
+  function conferirDados(nome, login) {
+    if (!String(nome || '').trim()) throw new Error('Informe o nome.');
+    if (!/^[a-z0-9._@-]{3,40}$/.test(login)) throw new Error('Usuário: 3 a 40 letras, números, ponto, hífen ou @, sem espaço.');
+  }
+
   async function criarUsuario({ nome, login, perfil, senha }, porQuem) {
     login = normalizarLogin(login);
     nome = String(nome || '').trim();
-    if (!nome) throw new Error('Informe o nome.');
-    if (!/^[a-z0-9._@-]{3,40}$/.test(login)) throw new Error('Usuário: 3 a 40 letras, números, ponto, hífen ou @, sem espaço.');
+    conferirDados(nome, login);
     const e = erroSenha(senha, login);
     if (e) throw new Error(e);
     const lista = await DB.listar('usuarios');
     if (lista.some((u) => u.login === login)) throw new Error('Já existe um usuário com esse login.');
-    const { sal, hash } = await hashSenha(senha);
-    const u = { id: U.uuid(), nome, login, perfil: perfil === 'ADMIN' ? 'ADMIN' : 'AVALIADOR', sal, hash, ativo: true, autor: porQuem || login };
-    await DB.gravar('usuarios', u);
-    return u;
+    const u = { id: U.uuid(), nome, login, perfil: perfil === 'ADMIN' ? 'ADMIN' : 'AVALIADOR', ...(await credencial(senha)), ativo: true, autor: porQuem || login };
+    return salvar('usuarios', u);
   }
 
-  async function primeiroAdmin(dados) {
-    if (await temUsuarios()) throw new Error('O administrador já foi criado.');
-    return criarUsuario({ ...dados, perfil: 'ADMIN' });
+  /* Primeiro acesso. Com servidor, precisa do código de instalação (gerado na planilha). */
+  async function primeiroAdmin(dados, codigo) {
+    const login = normalizarLogin(dados.login);
+    conferirDados(dados.nome, login);
+    const e = erroSenha(dados.senha, login);
+    if (e) throw new Error(e);
+    if (!Servidor.ativo()) {
+      if (await temUsuarios()) throw new Error('O administrador já foi criado.');
+      return criarUsuario({ ...dados, perfil: 'ADMIN' });
+    }
+    const usuario = { id: U.uuid(), nome: String(dados.nome).trim(), login, perfil: 'ADMIN', ativo: true, alterado: new Date().toISOString(), ...(await credencial(dados.senha)) };
+    const r = await Servidor.chamar('instalar', { codigo, usuario });
+    await aposEntrarNoServidor(r, true);
+    return r.usuario;
+  }
+
+  async function aposEntrarNoServidor(r, instalacao) {
+    const u = r.usuario;
+    // Usuários antigos, criados só neste aparelho antes do servidor, deixam de valer.
+    for (const x of await DB.listar('usuarios')) if (!x.servidor_em && x.id !== u.id) await DB.apagar('usuarios', x.id);
+    await DB.gravar('usuarios', u);
+    gravarSessao({ id: u.id, login: u.login, nome: u.nome, perfil: u.perfil, token: r.token });
+    // Na instalação, os cadastros que já estavam neste aparelho sobem para o servidor.
+    if (instalacao) for (const t of ['estabelecimentos', 'unidades', 'modelos']) {
+      for (const reg of await DB.listar(t)) if (!reg.servidor_em) await Sinc.enfileirar(t, reg.id);
+    }
+    Sinc.agendar(0);
   }
 
   async function entrar(login, senha) {
     login = normalizarLogin(login);
+    const erro = new Error('Usuário ou senha incorretos.');
+    if (Servidor.ativo() && navigator.onLine) {
+      try {
+        const { sal } = await Servidor.chamar('sal', { login });
+        const { hash } = await hashSenha(senha || '', sal);
+        const r = await Servidor.chamar('entrar', { login, chave: hash });
+        await aposEntrarNoServidor(r, false);
+        return sessao();
+      } catch (e) {
+        if (!e.rede) throw e; // senha errada, bloqueio etc.: não tenta no aparelho
+      }
+    }
+    // Sem internet (ou sem servidor): confere com o que está neste aparelho.
     const u = (await DB.listar('usuarios')).find((x) => x.login === login);
     // Mesma mensagem para usuário inexistente e senha errada.
-    const erro = new Error('Usuário ou senha incorretos.');
-    if (!u || !u.ativo) { await hashSenha(senha || 'x'); throw erro; }
-    const { hash } = await hashSenha(senha || '', u.sal);
-    if (hash !== u.hash) throw erro;
-    const s = { id: u.id, login: u.login, nome: u.nome, perfil: u.perfil };
-    localStorage.setItem(CHAVE_SESSAO, JSON.stringify(s));
-    return s;
+    if (!u || !u.ativo || !u.sal) {
+      await hashSenha(senha || 'x');
+      throw Servidor.ativo() ? new Error('Usuário ou senha incorretos. Sem internet, só entra quem já entrou antes neste aparelho.') : erro;
+    }
+    if (!(await senhaConfere(u, senha))) throw erro;
+    return gravarSessao({ id: u.id, login: u.login, nome: u.nome, perfil: u.perfil });
   }
 
   async function trocarSenha(idUsuario, novaSenha) {
@@ -88,9 +153,9 @@
     if (!u) throw new Error('Usuário não encontrado.');
     const e = erroSenha(novaSenha, u.login);
     if (e) throw new Error(e);
-    Object.assign(u, await hashSenha(novaSenha));
-    u.autor = (sessao() || {}).login;
-    await DB.gravar('usuarios', u);
+    delete u.hash;
+    Object.assign(u, await credencial(novaSenha));
+    await salvar('usuarios', u);
   }
 
   /* ---------- gravação genérica ---------- */
@@ -99,11 +164,15 @@
     reg.autor = (sessao() || {}).login || reg.autor || '';
     reg.alterado = new Date().toISOString(); // uso interno (sincronização); a tela não mostra data/hora da autoria
     await DB.gravar(tabela, reg);
+    if (Servidor.ativo()) {
+      await Sinc.enfileirar(tabela, reg.id);
+      Sinc.agendar();
+    }
     return reg;
   }
 
   raiz.Dados = {
-    SENHA_MIN, erroSenha, sessao, sair, ehAdmin, aparelho,
+    SENHA_MIN, erroSenha, sessao, gravarSessao, sair, ehAdmin, semToken, aparelho,
     temUsuarios, criarUsuario, primeiroAdmin, entrar, trocarSenha, salvar,
     listar: DB.listar, obter: DB.obter,
   };

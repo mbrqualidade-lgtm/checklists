@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teste com servidor falso</title>
+  <link rel="stylesheet" href="../web/css/app.css">
+  <style>
+    #barra-teste { background: #222; color: #ff0; font: 12px monospace; padding: 4px 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    #barra-teste button { font: 12px monospace; }
+  </style>
+</head>
+<body>
+  <!-- Só para testes no computador: roda o app com o servidor/Codigo.gs numa planilha falsa (localStorage). -->
+  <div id="barra-teste">TESTE (servidor falso)
+    <button id="t-aparelho">Novo aparelho</button>
+    <button id="t-rede">Rede: ligada</button>
+    <button id="t-zerar">Zerar tudo</button>
+  </div>
+  <header id="topo"></header>
+  <div class="faixa-rede">Sem internet: tudo continua sendo salvo neste aparelho.</div>
+  <main id="conteudo"><p class="dica">Carregando…</p></main>
+  <script src="../web/js/util.js"></script>
+  <script src="gas-falso.js"></script>
+  <script src="app-teste.js"></script>
+</body>
+</html>

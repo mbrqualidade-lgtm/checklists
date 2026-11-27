@@ -6,9 +6,25 @@
   /* ---------------- login ---------------- */
   App.registrar('login', async () => {
     if (Dados.sessao()) { setTimeout(() => App.ir('#/inicio')); return h('div'); }
-    const primeiro = !(await Dados.temUsuarios());
+    // Com servidor, "primeiro acesso" é quando o servidor ainda não tem administrador.
+    let primeiro;
+    if (Servidor.ativo()) {
+      try { primeiro = !(await Servidor.chamar('estado')).instalado; }
+      catch (e) {
+        if (!(await Dados.temUsuarios())) {
+          return h('div', { class: 'centro' }, h('div', { class: 'cartao login' },
+            h('h1', null, 'Sem conexão'),
+            h('p', null, 'Para entrar pela primeira vez neste aparelho é preciso internet. Depois disso o app funciona também sem rede.'),
+            h('p', { class: 'dica' }, e.message),
+            h('button', { class: 'btn primario grande', onclick: () => App.mostrar() }, 'Tentar de novo')));
+        }
+        primeiro = false;
+      }
+    } else primeiro = !(await Dados.temUsuarios());
+    const comCodigo = primeiro && Servidor.ativo();
     const erro = h('p', { class: 'msg-erro', role: 'alert' });
     const campos = {
+      codigo: h('input', { id: 'f-codigo', autocomplete: 'off', autocapitalize: 'characters', required: true }),
       nome: h('input', { id: 'f-nome', autocomplete: 'name', required: true }),
       login: h('input', { id: 'f-login', autocomplete: 'username', autocapitalize: 'none', required: true }),
       senha: h('input', { id: 'f-senha', type: 'password', autocomplete: primeiro ? 'new-password' : 'current-password', required: true }),
@@ -22,20 +38,21 @@
       try {
         if (primeiro) {
           if (campos.senha.value !== campos.senha2.value) throw new Error('As duas senhas não são iguais.');
-          await Dados.primeiroAdmin({ nome: campos.nome.value, login: campos.login.value, senha: campos.senha.value });
+          await Dados.primeiroAdmin({ nome: campos.nome.value, login: campos.login.value, senha: campos.senha.value }, campos.codigo.value);
         }
-        await Dados.entrar(campos.login.value, campos.senha.value);
+        if (!Dados.sessao()) await Dados.entrar(campos.login.value, campos.senha.value);
         App.ir('#/inicio');
       } catch (ex) { erro.textContent = ex.message; botao.disabled = false; }
     } },
       h('h1', null, primeiro ? 'Primeiro acesso' : 'Entrar'),
       primeiro ? h('p', { class: 'dica' }, 'Crie o usuário administrador. Ele cadastra as unidades, os checklists e os demais usuários.') : null,
+      comCodigo ? campo('Código de instalação', campos.codigo, 'Aparece na planilha do Google, no menu Checklists > Instalar.') : null,
       primeiro ? campo('Seu nome', campos.nome) : null,
       campo('Usuário', campos.login),
       campo('Senha', campos.senha, primeiro ? `Mínimo de ${Dados.SENHA_MIN} caracteres.` : null),
       primeiro ? campo('Repita a senha', campos.senha2) : null,
       erro, botao);
-    setTimeout(() => (primeiro ? campos.nome : campos.login).focus());
+    setTimeout(() => (comCodigo ? campos.codigo : primeiro ? campos.nome : campos.login).focus());
     return h('div', { class: 'centro' }, form);
   }, { publica: true });
 
@@ -48,7 +65,8 @@
     const s = Dados.sessao();
     const [visitas, unidades, modelos] = await Promise.all([Dados.listar('visitas'), Dados.listar('unidades'), Dados.listar('modelos')]);
     const meuAparelho = Dados.aparelho();
-    const abertas = visitas.filter((v) => v.status === 'ABERTA' && v.usuario === s.login && v.aparelho === meuAparelho)
+    // Em andamento: as minhas, deste aparelho e (com servidor) as abertas em outro aparelho.
+    const abertas = visitas.filter((v) => v.status === 'ABERTA' && v.usuario === s.login && (v.aparelho === meuAparelho || Servidor.ativo()))
       .sort((a, b) => String(b.data).localeCompare(String(a.data)));
     const fechadas = visitas.filter((v) => v.status === 'FECHADA')
       .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.alterado).localeCompare(String(a.alterado)))
@@ -97,18 +115,26 @@
 
   function cartaoVisita(v, aberta) {
     const prog = Nota.progresso(v.modelo, v.respostas);
-    const res = v.resultado && v.resultado.total;
+    const res = Nota.ambas(v.modelo, v.respostas);
     return h('a', { class: 'cartao visita' + (aberta ? ' aberta' : ''), href: aberta ? `#/visita/${v.id}` : `#/resultado/${v.id}` },
       h('div', { class: 'visita-topo' },
         h('strong', null, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
         h('span', { class: 'data' }, U.data(v.data))),
-      h('div', { class: 'visita-modelo' }, `${v.modelo.nome}${v.variante_nome ? ' (' + v.variante_nome + ')' : ''}`),
+      h('div', { class: 'visita-modelo' }, v.modelo.nome),
       aberta
-        ? barra(prog.pct, `${prog.feitos} de ${prog.total} respondidas`)
+        ? [v.aparelho !== Dados.aparelho() ? h('span', { class: 'etiqueta' }, 'aberta em outro aparelho') : null,
+          barra(prog.pct, `${prog.feitos} de ${prog.total} respondidas`)]
         : h('div', { class: 'visita-nota' },
-          h('span', { class: 'nota ' + U.corClassificacao(res && res.classificacao) }, U.pct(res && res.nota)),
-          h('span', null, (res && res.classificacao) || ''),
+          notaCurta(res.com.total, res.temPeso ? 'com peso' : ''),
+          res.temPeso ? notaCurta(res.sem.total, 'sem peso') : null,
           h('span', { class: 'autor' }, v.usuario)));
+  }
+
+  function notaCurta(t, rotulo) {
+    return h('span', { class: 'nota-curta' },
+      rotulo ? h('small', null, rotulo) : null,
+      h('span', { class: 'nota ' + U.corClassificacao(t.classificacao) }, U.pct(t.nota)),
+      h('span', null, t.classificacao || ''));
   }
 
   function barra(pct, texto) {
@@ -128,31 +154,20 @@
     const selEst = h('select', { id: 'n-est' }, estabelecimentos.map((e) => h('option', { value: e.id }, e.nome)));
     const selUni = h('select', { id: 'n-uni' });
     const selMod = h('select', { id: 'n-mod' }, modelos.map((m) => h('option', { value: m.id }, m.nome)));
-    const caixaVar = h('div', { class: 'opcoes' });
     const inData = h('input', { id: 'n-data', type: 'date', value: U.hoje(), max: U.hoje() });
     const erro = h('p', { class: 'msg-erro', role: 'alert' });
 
     const encherUnidades = () => {
       selUni.replaceChildren(...unidades.filter((u) => u.estabelecimento_id === selEst.value).map((u) => h('option', { value: u.id }, u.nome)));
     };
-    const encherVariantes = () => {
-      const m = modelos.find((x) => x.id === selMod.value);
-      const vs = (m && m.variantes && m.variantes.length) ? m.variantes : [{ id: 'padrao', nome: 'Padrão', usa_peso: true }];
-      caixaVar.replaceChildren(...vs.map((v, i) => h('label', { class: 'opcao' },
-        h('input', { type: 'radio', name: 'variante', value: v.id, checked: i === 0 }), v.nome)));
-    };
     selEst.addEventListener('change', encherUnidades);
-    selMod.addEventListener('change', encherVariantes);
     encherUnidades();
-    encherVariantes();
 
     const iniciar = async () => {
       erro.textContent = '';
       const est = estabelecimentos.find((e) => e.id === selEst.value);
       const uni = unidades.find((u) => u.id === selUni.value);
       const mod = modelos.find((m) => m.id === selMod.value);
-      const varId = (caixaVar.querySelector('input:checked') || {}).value;
-      const variante = ((mod && mod.variantes) || []).find((v) => v.id === varId) || { id: 'padrao', nome: '', usa_peso: true };
       if (!est || !uni || !mod) { erro.textContent = 'Escolha o estabelecimento, a unidade e o checklist.'; return; }
       if (!inData.value || inData.value > U.hoje()) { erro.textContent = 'Informe a data da visita (não pode ser futura).'; return; }
       const s = Dados.sessao();
@@ -164,7 +179,7 @@
         areas: [...(uni.areas || [])],
         modelo_id: mod.id,
         modelo: { nome: mod.nome, secoes: mod.secoes, classificacao: mod.classificacao, pesos: mod.pesos, trava: mod.trava || null, orientacao: mod.orientacao || '' },
-        variante_id: variante.id, variante_nome: variante.nome, usa_peso: variante.usa_peso !== false,
+        usa_peso: true, // a nota sai sempre com e sem peso; o campo fica só por compatibilidade
         usuario: s.login, aparelho: Dados.aparelho(),
         respostas: {}, observacoes: [], resultado: null,
       });
@@ -177,7 +192,6 @@
         Telas.campo('Estabelecimento', selEst),
         Telas.campo('Unidade (loja)', selUni),
         Telas.campo('Checklist', selMod),
-        h('div', { class: 'campo' }, h('span', null, 'Tipo'), caixaVar),
         Telas.campo('Data da visita', inData),
         erro,
         h('div', { class: 'botoes' },

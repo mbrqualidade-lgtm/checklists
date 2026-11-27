@@ -160,6 +160,11 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .placar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; border-top: 4px solid var(--ouro); }
 .placar-nota { text-align: center; border-radius: var(--raio); padding: .6rem 1.2rem; min-width: 150px; }
 .placar-nota strong { display: block; font-size: 2rem; }
+.placares { display: flex; gap: .6rem; flex: 1 1 280px; justify-content: flex-end; }
+.placares .placar-nota { flex: 1 1 0; min-width: 0; max-width: 220px; padding: .6rem .5rem; }
+.placar-nota small { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
+.nota-curta { display: inline-flex; gap: .35rem; align-items: center; }
+.nota-curta small { color: var(--suave); }
 .tabela-rolagem { overflow-x: auto; }
 .tabela { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tabela th { background: var(--grafite); color: #fff; text-align: left; padding: .45rem .5rem; }
@@ -206,3 +211,11 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
   .cabecalho-visita { top: 84px; }
   .rodape-visita .btn { padding: .5rem .6rem; font-size: .85rem; }
 }
+
+/* Indicador de sincronização (topo) */
+.sinc { font-size: .78rem; padding: .1rem .5rem; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; white-space: nowrap; }
+.sinc .link { color: inherit !important; font-size: inherit; padding: 0; }
+.sinc.ok { color: var(--ouro-claro); }
+.sinc.offline, .sinc.entrar { background: var(--amarelo); }
+.sinc.erro { background: var(--vermelho, #b3261e); }
+.modal p { white-space: pre-line; }

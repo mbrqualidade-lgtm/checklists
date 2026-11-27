@@ -9,12 +9,16 @@ Plataforma leve de checklists de boas práticas: preenchimento por toques no cel
 | `web/` | O app (HTML, CSS e JavaScript puros, sem instalação). É o que vai para o endereço público. |
 | `web/js/nota.js` | Conta da nota, progresso e o que impede fechar (funções puras) |
 | `web/js/db.js` | Banco do aparelho (IndexedDB): tudo fica salvo no celular, com ou sem internet |
-| `web/js/dados.js` | Login (senha com PBKDF2 + sal), sessão, gravação com autoria |
+| `web/js/dados.js` | Login (senha com PBKDF2 + sal; servidor guarda só o verificador), sessão, gravação com autoria |
+| `web/js/config.js` | Endereço do servidor (Apps Script). Vazio = app só no aparelho |
+| `web/js/servidor.js`, `web/js/sinc.js` | Conversa com o servidor e fila offline (envia o que mudou, recebe o que mudou) |
+| `servidor/Codigo.gs` | Servidor: Google Apps Script dentro da planilha "Checklists - dados" |
+| `servidor/PASSO_A_PASSO.md` | Como criar a planilha e publicar o script |
 | `web/js/telas.js`, `visita.js`, `cadastros.js` | Telas |
 | `web/sw.js` | Modo offline (trocar `VERSAO` a cada publicação) |
 | `modelos/` | Modelos de checklist e cadastros de exemplo (ficam só no computador) |
 | `ferramentas/modelo_para_excel.py` | Gera a planilha de revisão a partir de um modelo |
-| `testes/` | Como testar localmente |
+| `testes/` | Como testar localmente; `app-teste.html` roda o app com o `Codigo.gs` numa planilha falsa |
 
 ## Testar no computador
 
@@ -28,7 +32,6 @@ Abrir `http://localhost:8090/web/`. No primeiro acesso, criar o administrador; e
 
 ## Ainda não feito (próximas etapas)
 
-- Sincronizar com Google Sheets/Drive (Apps Script) e publicar no GitHub Pages.
 - Fotos (câmera/galeria, redução, marcação), anexos.
 - Relatório em PDF no layout do relatório de auditoria, envio por e-mail.
 - Histórico de não conformidades entre visitas (persiste/resolvida), sugestões de frases, painel por loja.

@@ -117,7 +117,19 @@
     return lista;
   }
 
-  const Nota = { RESPOSTAS, resposta, calcular, classificar, progresso, pendenciasParaFechar };
+  /* O modelo tem pesos diferentes de 1? Se não tiver, a nota com e sem peso é a mesma. */
+  function temPeso(modelo) {
+    return modelo.secoes.some((s) => s.itens.some((it) => Number(it.peso || 1) !== 1));
+  }
+
+  /* As duas notas da mesma avaliação (decidido em 27/11/2026: sempre mostrar as duas). */
+  function ambas(modelo, respostas) {
+    const com = calcular(modelo, true, respostas);
+    const peso = temPeso(modelo);
+    return { com, sem: peso ? calcular(modelo, false, respostas) : com, temPeso: peso };
+  }
+
+  const Nota = { RESPOSTAS, resposta, calcular, classificar, progresso, pendenciasParaFechar, temPeso, ambas };
   if (typeof module !== 'undefined' && module.exports) module.exports = Nota;
   else raiz.Nota = Nota;
 })(this);

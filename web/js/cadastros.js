@@ -150,7 +150,7 @@
         return h('div', { class: 'cartao linha-cad' + (m.ativo === false ? ' inativo' : '') },
           h('div', null,
             h('strong', null, m.nome), m.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null,
-            h('small', null, `${m.secoes.length} seções · ${itens} perguntas · tipos: ${(m.variantes || []).map((v) => v.nome || 'padrão').join(', ')}${m.versao ? ' · ' + m.versao : ''}`)),
+            h('small', null, `${m.secoes.length} seções · ${itens} perguntas${Nota.temPeso(m) ? ' · nota com e sem peso' : ''}${m.versao ? ' · ' + m.versao : ''}`)),
           h('button', { class: 'link', onclick: async () => {
             m.ativo = m.ativo === false;
             await Dados.salvar('modelos', m);

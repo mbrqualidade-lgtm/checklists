@@ -46,10 +46,15 @@
       logado ? h('nav', null,
         h('a', { href: '#/inicio' }, 'Início'),
         Dados.ehAdmin() ? h('a', { href: '#/cadastros' }, 'Cadastros') : null,
+        h('span', { id: 'sinc', class: 'sinc', hidden: true, 'aria-live': 'polite' }),
         h('span', { class: 'usuario', title: 'Usuário' }, s.nome),
         h('button', { class: 'link', onclick: async () => {
-          if (await U.confirmar('Sair do app?', 'As avaliações em andamento continuam salvas neste aparelho.', 'Sair')) { Dados.sair(); ir('#/login'); }
+          const pend = Servidor.ativo() ? await Sinc.pendentesDoUsuario() : 0;
+          const texto = 'As avaliações em andamento continuam salvas neste aparelho.' +
+            (pend ? ` Há ${pend} alteração(ões) ainda não enviada(s) ao servidor: elas serão enviadas quando você entrar de novo com internet.` : '');
+          if (await U.confirmar('Sair do app?', texto, 'Sair')) { Dados.sair(); ir('#/login'); }
         } }, 'Sair')) : null].filter(Boolean));
+    if (logado) Sinc.desenhar();
   }
 
   function iniciar() {
@@ -64,7 +69,16 @@
       if (local) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
       else navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sem modo offline:', e));
     }
-    mostrar();
+    (async () => {
+      // Sessão de um usuário antigo (criado só no aparelho, antes do servidor): pede login de novo.
+      const s = Dados.sessao();
+      if (Servidor.ativo() && s && !s.token) {
+        const u = await DB.obter('usuarios', s.id);
+        if (!u || !u.servidor_em) Dados.sair();
+      }
+      mostrar();
+      if (Servidor.ativo()) Sinc.iniciar();
+    })();
   }
 
   raiz.App = { registrar, ir, mostrar, iniciar };
