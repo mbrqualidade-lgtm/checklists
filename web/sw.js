@@ -1,6 +1,6 @@
 /* Guarda os arquivos do app no aparelho para ele abrir sem internet.
  * TROCAR a VERSAO sempre que publicar uma mudança, para os aparelhos pegarem a nova. */
-const VERSAO = 'checklists-2026-11-27-7';
+const VERSAO = 'checklists-2026-11-27-8';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/config.js', 'js/util.js', 'js/nota.js', 'js/db.js', 'js/servidor.js', 'js/dados.js', 'js/sinc.js', 'js/app.js',
@@ -9,7 +9,10 @@ const ARQUIVOS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
+  // cache: 'reload' = busca no site, nunca na cópia que o navegador guardou (senão a versão nova levava arquivos velhos).
+  e.waitUntil(caches.open(VERSAO)
+    .then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
