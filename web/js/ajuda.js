@@ -17,8 +17,9 @@
       'Em Início, toque em "+ Nova avaliação", escolha o estabelecimento, a unidade, o checklist e a data, e toque em Começar.',
       'O checklist é dividido em seções. Use "Próxima" e "Anterior" embaixo, ou escolha a seção na lista do meio.',
       'Cada pergunta tem 4 respostas:',
-      ['Conforme (C): está certo.', 'Não conforme (NC): há um problema. A descrição é obrigatória.', 'Não aplicável (N/A): não existe naquela loja. Não entra na nota.', 'Não avaliado (N/Av): não deu para ver. Não entra na nota e aparece no relatório.'],
+      ['Conforme (C): está certo.', 'Não conforme (NC): há um problema. A descrição é obrigatória.', 'Não aplicável (N/A): não existe naquela loja. Não entra na nota.', 'Não avaliado (N/Av): não deu para ver. Não entra na nota e não sai no relatório (só aparece na tela de resultado).'],
       'Tocar de novo na mesma resposta desmarca.',
+      'No alto aparece a nota até agora (com e sem peso), que muda a cada resposta.',
       'No alto ficam os botões "Restantes: Conforme" e "Restantes: Não aplicável": marcam de uma vez as perguntas ainda sem resposta da seção. As já respondidas não mudam.',
       '"✎ Comentário" guarda uma anotação na pergunta. "? Ajuda" (quando aparece) explica a pergunta.',
       'Cada problema entra em uma pergunta só: a do local onde foi visto.',
@@ -37,6 +38,14 @@
       'É a última página da avaliação. Serve para pontos que não estão no checklist.',
       'Cada observação tem área, descrição (obrigatória), fotos e recomendação. Não entra na nota; sai no relatório separada por área.',
     ] },
+    { titulo: 'Assinatura do responsável', blocos: [
+      'No fim da página de observações gerais há um quadro para a pessoa responsável pelo estabelecimento assinar com o dedo, com nome e cargo. É opcional.',
+      '"Limpar assinatura" apaga para assinar de novo. Faça antes de fechar a avaliação: depois de fechada, não dá mais para mudar.',
+      'A assinatura sai no fim do relatório, ao lado do nome de quem avaliou.',
+    ] },
+    { titulo: 'Ver a nota antes de fechar', blocos: [
+      'A nota aparece no alto durante toda a avaliação. Na tela de resultado (em Início, toque na avaliação e em "Só ver"), aparecem também a nota por seção e a prévia do relatório.',
+    ] },
     { titulo: 'Salvar, sair e fechar', blocos: [
       'Tudo é salvo sozinho a cada toque. "Salvar e sair" volta ao Início; a avaliação fica em "Em andamento".',
       'Para terminar, vá à última página e toque em "Fechar avaliação". O app mostra o que falta (por exemplo, NC sem descrição) e leva até lá.',
@@ -51,7 +60,7 @@
     ] },
     { titulo: 'Relatório em PDF', blocos: [
       'Na tela de resultado da avaliação, toque em "Relatório em PDF" (com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia).',
-      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, os itens não avaliados e o nome de quem avaliou.',
+      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
       'Toque em "Baixar PDF": o app monta o arquivo (leva alguns segundos; o andamento aparece ao lado) e ele vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
       'No celular aparece também "Compartilhar": manda o PDF direto para o Google Drive, WhatsApp, e-mail etc.',
       'Os botões só liberam depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
@@ -70,6 +79,7 @@
     ] },
     { titulo: 'Cadastros (administrador)', admin: true, blocos: [
       'Logo: em Editar estabelecimento, "Escolher logo". O app corta as sobras em volta, reduz a imagem e guarda junto com o cadastro; o logo sai na capa e no alto de cada página do relatório.',
+      'Área nova (ex.: mais um depósito): Cadastros > Unidades e áreas > Editar a unidade > acrescente uma linha em Áreas e salve. Ela aparece também nas avaliações que já estão abertas.',
       'Unidades e áreas: cadastre o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
       'Checklists: importados a partir de um arquivo preparado da planilha revisada. Avaliações já começadas guardam a versão com que foram abertas.',
       'Usuários: crie avaliadores (preenchem checklists) e administradores (também cadastram). "Trocar senha" cria uma senha nova. "Desativar" corta o acesso em todos os aparelhos; nada do que a pessoa fez é apagado.',

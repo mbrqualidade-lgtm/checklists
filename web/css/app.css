@@ -234,3 +234,9 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .foto-grande { max-width: 96vw; max-height: 82vh; border-radius: 6px; }
 .foto-falta { color: #fff; }
 
+
+/* nota ao vivo no alto da avaliação e assinatura do responsável */
+.linha-nota { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; margin-top: .35rem; font-size: .85rem; }
+.nota-viva { border-radius: 999px; padding: .1rem .55rem; white-space: nowrap; }
+.nota-viva small { font-size: .75rem; opacity: .85; }
+.assinatura-tela { display: block; width: 100%; max-width: 600px; aspect-ratio: 3 / 1; border: 1px dashed var(--suave); border-radius: 8px; background: #fff; touch-action: none; }

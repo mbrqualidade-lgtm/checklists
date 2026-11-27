@@ -52,11 +52,9 @@
     const com = ambas.com, sem = ambas.sem;
 
     const ncs = [];
-    const naoAvaliados = [];
     for (const sec of v.modelo.secoes) for (const it of sec.itens) {
       const x = v.respostas[it.n];
       if (x && x.r === 'NC') ncs.push({ tipo: 'nc', area: x.area || '', item: it, secao: sec, ...x });
-      if (Nota.resposta(v.respostas, it.n) === 'NAV') naoAvaliados.push(it);
     }
     const obs = (v.observacoes || []).filter((o) => String(o.descricao || '').trim()).map((o) => ({ tipo: 'obs', ...o }));
 
@@ -142,7 +140,7 @@
           v.status !== 'FECHADA' ? h('div', { class: 'rel-previa' }, 'Prévia: avaliação ainda em andamento') : null,
           h('div', { class: 'rel-placares' }, placar(com.total, ambas.temPeso ? 'Nota com peso' : 'Nota'), ambas.temPeso ? placar(sem.total, 'Nota sem peso') : null),
           h('div', { class: 'rel-contagem' },
-            [['Conformes', t.c], ['Não conformes', t.nc], ['Não aplicáveis', t.na], ['Não avaliados', t.nav], ['Observações gerais', obs.length]]
+            [['Conformes', t.c], ['Não conformes', t.nc], ['Não aplicáveis', t.na], ['Observações gerais', obs.length]]
               .map(([r, n]) => h('div', null, h('strong', null, n), h('span', null, r)))),
           h('div', { class: 'rel-meta' },
             h('div', { class: 'k' }, 'AVALIAÇÃO REALIZADA POR'),
@@ -157,17 +155,17 @@
       return h('div', { class: 'rel-bloco' },
         h('h2', { class: 'rel-t' }, 'Nota por seção'),
         h('table', { class: 'rel-tabela' },
-          h('thead', null, h('tr', null, ['Seção', 'C', 'NC', 'N/A', 'N/Av', ...(ambas.temPeso ? ['Com peso', 'Sem peso'] : ['Nota'])].map((c) => h('th', null, c)))),
+          h('thead', null, h('tr', null, ['Seção', 'C', 'NC', 'N/A', ...(ambas.temPeso ? ['Com peso', 'Sem peso'] : ['Nota'])].map((c) => h('th', null, c)))),
           h('tbody', null, com.secoes.map((s, i) => h('tr', null,
-            h('td', null, `${s.n}. ${s.nome}`), h('td', null, s.c), h('td', null, s.nc), h('td', null, s.na), h('td', null, s.nav),
+            h('td', null, `${s.n}. ${s.nome}`), h('td', null, s.c), h('td', null, s.nc), h('td', null, s.na),
             cel(s), ambas.temPeso ? cel(sem.secoes[i]) : null))),
           h('tfoot', null, h('tr', null, h('td', null, 'Total'), h('td', null, com.total.c), h('td', null, com.total.nc),
-            h('td', null, com.total.na), h('td', null, com.total.nav), cel(com.total), ambas.temPeso ? cel(sem.total) : null))),
+            h('td', null, com.total.na), cel(com.total), ambas.temPeso ? cel(sem.total) : null))),
         h('p', { class: 'rel-nota-rodape' },
           ambas.temPeso
             ? 'Com peso: soma dos pesos dos itens conformes ÷ soma dos pesos dos itens avaliados (Leve 1, Moderado 2, Grave 4, Gravíssimo 8). Sem peso: itens conformes ÷ itens avaliados. '
             : 'Nota: itens conformes ÷ itens avaliados. ',
-          'Não aplicável e não avaliado ficam fora da conta. Classificação: até 49,99% Crítico; até 69,99% Baixo; até 89,99% Médio; 90% ou mais Alto.',
+          'Não aplicável (N/A) fica fora da conta. Classificação: até 49,99% Crítico; até 69,99% Baixo; até 89,99% Médio; 90% ou mais Alto.',
           v.modelo.trava ? ` Com item grave não conforme, a classificação fica no máximo em ${v.modelo.trava.classificacao_maxima} (a nota em % não muda)${algumaTravada ? '; marcado com *' : ''}.` : ''));
     }
 
@@ -238,14 +236,20 @@
     add(tabelaSecoes());
     let n = secaoPontos('Não conformidades', ncs, 'Nenhuma não conformidade.', 0);
     secaoPontos('Observações gerais', obs, 'Nenhuma observação geral.', n);
-    if (naoAvaliados.length) {
-      const tit = h('h2', { class: 'rel-t' }, `Itens não avaliados (${naoAvaliados.length})`);
-      naoAvaliados.forEach((it, k) => add(...(k === 0 ? [tit] : []), h('div', { class: 'rel-linha' }, h('b', null, it.n), it.texto)));
-    }
-    add(h('div', { class: 'rel-assin' },
-      h('div', { class: 'lin' }),
-      h('div', { class: 'nome' }, avaliador),
-      h('div', { class: 'cargo' }, 'AVALIADOR(A)')));
+    // Itens não avaliados NÃO saem no relatório (pedido do Marcelo em 27/11/2026); continuam na tela de resultado.
+    const ass = v.assinatura || {};
+    const temResp = !!(ass.imagem || String(ass.nome || '').trim());
+    add(h('div', { class: 'rel-assinaturas' },
+      h('div', { class: 'rel-assin' },
+        h('div', { class: 'img' }),
+        h('div', { class: 'lin' }),
+        h('div', { class: 'nome' }, avaliador),
+        h('div', { class: 'cargo' }, 'AVALIADOR(A)')),
+      temResp ? h('div', { class: 'rel-assin' },
+        h('div', { class: 'img' }, ass.imagem ? h('img', { src: ass.imagem, alt: 'Assinatura' }) : null),
+        h('div', { class: 'lin' }),
+        h('div', { class: 'nome' }, ass.nome || ''),
+        h('div', { class: 'cargo' }, ('Responsável pelo estabelecimento' + (ass.cargo ? ' · ' + ass.cargo : '')).toUpperCase())) : null));
 
     /* ---------- números das páginas, escala na tela, nome do arquivo ---------- */
     const todas = [...paginas.querySelectorAll('.rel-pag')];

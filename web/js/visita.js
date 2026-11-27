@@ -72,6 +72,10 @@
     const v = await obterVisita(id);
     if (emOutroAparelho(v)) return telaOutroAparelho(v);
     if (!podeEditar(v)) { setTimeout(() => App.ir(`#/resultado/${id}`)); return h('div'); }
+    // Área acrescentada no cadastro da unidade depois de a avaliação começar: passa a aparecer nela também.
+    const uni = v.unidade_id ? await Dados.obter('unidades', v.unidade_id) : null;
+    const novas = ((uni && uni.areas) || []).filter((a) => !(v.areas || []).includes(a));
+    if (novas.length) { v.areas = [...(v.areas || []), ...novas]; await Dados.salvar('visitas', v); }
 
     const nSecoes = v.modelo.secoes.length;      // última página = observações gerais
     const chavePag = 'pag:' + v.id;
@@ -97,11 +101,23 @@
             h('div', { class: 'cab-modelo' }, `${v.modelo.nome} · ${U.data(v.data)}`)),
           h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair')),
         Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`),
+        notaAoVivo(),
         // Fica fixo no alto junto com o progresso (pedido do Marcelo em 27/11/2026).
         pag < nSecoes ? h('div', { class: 'botoes-secao' },
           h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('C') }, 'Restantes: Conforme'),
           h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('NA') },
-            h('span', { class: 'longo' }, 'Restantes: Não aplicável'), h('span', { class: 'curto' }, 'Restantes: N/A'))) : null);
+            h('span', { class: 'longo' }, 'Restantes: Não aplicável'), h('span', { class: 'curto' }, 'Restantes: N/A'))) : '');
+    }
+
+    /* Nota parcial, recalculada a cada resposta (pedido do Marcelo em 27/11/2026). */
+    function notaAoVivo() {
+      const a = Nota.ambas(v.modelo, v.respostas);
+      const chip = (x, rotulo) => h('span', { class: 'nota-viva ' + U.corClassificacao(x.classificacao) },
+        rotulo ? h('small', null, rotulo + ' ') : null, h('strong', null, U.pct(x.nota)),
+        x.classificacao ? ' ' + x.classificacao : '', x.travada ? ' (limitada)' : '');
+      if (a.com.total.nota === null) return h('div', { class: 'linha-nota' }, h('span', { class: 'dica' }, 'Nota: aparece ao responder a primeira pergunta.'));
+      return h('div', { class: 'linha-nota' }, h('span', { class: 'dica' }, 'Nota até agora:'),
+        chip(a.com.total, a.temPeso ? 'Com peso' : ''), a.temPeso ? chip(a.sem.total, 'Sem peso') : null);
     }
 
     function contagemSecao(sec) {
@@ -262,7 +278,52 @@
           desenharCorpo(); desenharRodape();
           const ult = document.getElementById('obs-' + (v.observacoes.length - 1));
           if (ult) ult.querySelector('textarea').focus();
-        } }, '＋ Adicionar observação'));
+        } }, '＋ Adicionar observação'),
+        blocoAssinatura());
+    }
+
+    /* Assinatura da pessoa responsável pelo estabelecimento (opcional), feita com o dedo na tela. */
+    function blocoAssinatura() {
+      const a = () => (v.assinatura = v.assinatura || { nome: '', cargo: '', imagem: '' });
+      const LW = 600, LH = 200; // tamanho guardado (a tela mostra esticado na largura disponível)
+      const tela = h('canvas', { class: 'assinatura-tela', width: LW, height: LH, 'aria-label': 'Espaço para assinar com o dedo' });
+      const ctx = tela.getContext('2d');
+      const limpar = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, LW, LH); };
+      limpar();
+      if (v.assinatura && v.assinatura.imagem) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0, LW, LH);
+        img.src = v.assinatura.imagem;
+      }
+      let ultimo = null, riscou = false;
+      const ponto = (e) => { const r = tela.getBoundingClientRect(); return [(e.clientX - r.left) * LW / r.width, (e.clientY - r.top) * LH / r.height]; };
+      tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); ultimo = ponto(e); e.preventDefault(); });
+      tela.addEventListener('pointermove', (e) => {
+        if (!ultimo) return;
+        const p = ponto(e);
+        ctx.strokeStyle = '#1f1f21'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(...ultimo); ctx.lineTo(...p); ctx.stroke();
+        ultimo = p; riscou = true;
+      });
+      const soltar = () => {
+        if (!ultimo) return;
+        ultimo = null;
+        if (riscou) { a().imagem = tela.toDataURL('image/png'); a().data = new Date().toISOString(); gravar(); }
+      };
+      tela.addEventListener('pointerup', soltar);
+      tela.addEventListener('pointercancel', soltar);
+      const x = v.assinatura || {};
+      return h('section', { class: 'cartao assinatura' },
+        h('h3', null, 'Assinatura do responsável pelo estabelecimento (opcional)'),
+        h('p', { class: 'dica' }, 'A pessoa responsável assina com o dedo no quadro abaixo. Sai no fim do relatório, ao lado do nome de quem avaliou.'),
+        h('div', { class: 'linha2' },
+          Telas.campo('Nome', h('input', { value: x.nome || '', autocomplete: 'off', oninput: (e) => { a().nome = e.target.value; gravar(); } })),
+          Telas.campo('Cargo (opcional)', h('input', { value: x.cargo || '', autocomplete: 'off', oninput: (e) => { a().cargo = e.target.value; gravar(); } }))),
+        tela,
+        h('div', { class: 'botoes' }, h('button', { class: 'btn secundario pequeno', type: 'button', onclick: () => {
+          limpar(); riscou = false;
+          if (v.assinatura) { v.assinatura.imagem = ''; gravar(); }
+        } }, 'Limpar assinatura')));
     }
 
     function cartaoObs(o, k) {
@@ -320,7 +381,9 @@
       const descr = (x) => `${U.pct(x.nota)}${x.classificacao ? ' (' + x.classificacao + (x.travada ? ', limitada por item grave' : '') + ')' : ''}`;
       const texto = (ambas.temPeso ? `Nota com peso ${descr(t)}; sem peso ${descr(ambas.sem.total)}. ` : `Nota ${descr(t)}. `) +
         `${t.c} conformes, ${t.nc} não conformes, ${t.na} não aplicáveis` +
-        (t.nav ? `, ${t.nav} não avaliados (aparecem no relatório)` : '') + '. Depois de fechada, a avaliação não pode mais ser editada.';
+        (t.nav ? `, ${t.nav} não avaliados` : '') + '.' +
+        (v.assinatura && v.assinatura.imagem ? '' : ' Sem assinatura do responsável pelo estabelecimento (fica no fim da página de observações gerais).') +
+        ' Depois de fechada, a avaliação não pode mais ser editada.';
       if (!(await U.confirmar('Fechar a avaliação?', texto, 'Fechar avaliação'))) return;
       v.resultado = res;
       v.resultado_sem = ambas.sem;
@@ -347,6 +410,7 @@
       for (const [n, x] of Object.entries(reg.respostas || {})) {
         if (x && x.r && !(v.respostas[n] && v.respostas[n].r)) { v.respostas[n] = x; mudou = true; }
       }
+      if (reg.assinatura && reg.assinatura.imagem && !(v.assinatura && v.assinatura.imagem)) { v.assinatura = reg.assinatura; mudou = true; }
       const ids = new Set(v.observacoes.map((o) => o.id));
       for (const o of reg.observacoes || []) if (o.id && !ids.has(o.id)) { v.observacoes.push(o); mudou = true; }
       if (mudou && !document.activeElement.matches('textarea, input')) { desenharCabecalho(); desenharCorpo(); desenharRodape(); }

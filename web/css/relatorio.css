@@ -83,7 +83,10 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 
 .rel-linha { display: flex; gap: 10px; font-size: 12.5px; line-height: 1.4; padding: 5px 0; border-bottom: 1px solid var(--linha); }
 .rel-linha b { flex: none; width: 36px; color: var(--grafite); }
-.rel-assin { width: 300px; margin-top: 56px; }
+.rel-assinaturas { display: flex; gap: 48px; margin-top: 40px; }
+.rel-assin { width: 300px; }
+.rel-assin .img { height: 70px; display: flex; align-items: flex-end; }
+.rel-assin .img img { max-height: 70px; max-width: 100%; display: block; }
 .rel-assin .lin { border-top: 1px solid var(--suave); height: 8px; }
 .rel-assin .nome { font-size: 14px; font-weight: bold; }
 .rel-assin .cargo { font-size: 10px; font-weight: bold; letter-spacing: 1.4px; color: var(--ouro-escuro); margin-top: 4px; }
