@@ -72,7 +72,21 @@
     const local = ['localhost', '127.0.0.1'].includes(location.hostname) && !/[?&]offline=1/.test(location.search);
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       if (local) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
-      else navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Sem modo offline:', e));
+      else {
+        // Versão nova publicada: o app troca sozinho e recarrega uma vez (menos no meio de uma digitação).
+        const tinhaVersao = !!navigator.serviceWorker.controller;
+        let recarregou = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!tinhaVersao || recarregou) return;
+          recarregou = true;
+          if (document.activeElement && document.activeElement.matches('textarea, input')) {
+            U.aviso('Há uma versão nova do app. Ela entra na próxima vez que você abrir.');
+          } else location.reload();
+        });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+          .then((r) => r.update())
+          .catch((e) => console.warn('Sem modo offline:', e));
+      }
     }
     (async () => {
       // Sessão de um usuário antigo (criado só no aparelho, antes do servidor): pede login de novo.
