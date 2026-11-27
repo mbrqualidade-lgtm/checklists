@@ -1,0 +1,197 @@
+/* Cadastros (só administrador): estabelecimentos, unidades e áreas, modelos de checklist, usuários. */
+(function () {
+  'use strict';
+  const { h } = U;
+
+  /* Janela com formulário. campos: [{nome, rotulo, tipo, valor, opcoes, dica, linhas}]
+   * aoSalvar(valores) pode lançar erro (mostrado na janela). */
+  function formulario(titulo, campos, aoSalvar) {
+    const erro = h('p', { class: 'msg-erro', role: 'alert' });
+    const inputs = {};
+    const corpo = campos.map((c) => {
+      let el;
+      if (c.tipo === 'textarea') el = h('textarea', { rows: c.linhas || 4 }, c.valor || '');
+      else if (c.tipo === 'select') el = h('select', null, c.opcoes.map(([v, t]) => h('option', { value: v, selected: v === c.valor }, t)));
+      else if (c.tipo === 'checkbox') el = h('input', { type: 'checkbox', checked: !!c.valor });
+      else el = h('input', { type: c.tipo || 'text', value: c.valor || '', autocomplete: c.tipo === 'password' ? 'new-password' : 'off' });
+      inputs[c.nome] = el;
+      return c.tipo === 'checkbox' ? h('label', { class: 'opcao' }, el, c.rotulo) : Telas.campo(c.rotulo, el, c.dica);
+    });
+    const fundo = h('div', { class: 'modal-fundo' });
+    const fechar = () => fundo.remove();
+    const salvar = h('button', { class: 'btn primario', type: 'submit' }, 'Salvar');
+    fundo.appendChild(h('form', { class: 'modal', onsubmit: async (e) => {
+      e.preventDefault();
+      erro.textContent = '';
+      salvar.disabled = true;
+      const valores = {};
+      for (const [k, el] of Object.entries(inputs)) valores[k] = el.type === 'checkbox' ? el.checked : el.value;
+      try { await aoSalvar(valores); fechar(); App.mostrar(); }
+      catch (ex) { erro.textContent = ex.message; salvar.disabled = false; }
+    } },
+      h('h3', null, titulo), ...corpo, erro,
+      h('div', { class: 'modal-botoes' }, h('button', { class: 'btn secundario', type: 'button', onclick: fechar }, 'Cancelar'), salvar)));
+    document.body.appendChild(fundo);
+    const primeiro = fundo.querySelector('input:not([type=checkbox]),textarea,select');
+    if (primeiro) primeiro.focus();
+  }
+
+  /* ---------- modelos ---------- */
+  function validarModelo(m) {
+    if (!m || typeof m !== 'object') throw new Error('Arquivo de modelo inválido.');
+    if (!String(m.nome || '').trim()) throw new Error('O modelo não tem nome.');
+    if (!Array.isArray(m.secoes) || !m.secoes.length) throw new Error('O modelo não tem seções.');
+    const vistos = new Set();
+    for (const s of m.secoes) {
+      if (!String(s.nome || '').trim() || !Array.isArray(s.itens) || !s.itens.length) throw new Error(`Seção ${s.n || '?'} sem nome ou sem perguntas.`);
+      for (const it of s.itens) {
+        if (!it.n || !String(it.texto || '').trim()) throw new Error(`Pergunta sem número ou sem texto na seção ${s.nome}.`);
+        if (vistos.has(String(it.n))) throw new Error(`Número de pergunta repetido: ${it.n}.`);
+        vistos.add(String(it.n));
+        if (it.peso !== undefined && !(Number(it.peso) > 0)) throw new Error(`Peso inválido na pergunta ${it.n}.`);
+      }
+    }
+  }
+
+  async function importarModelo(m) {
+    validarModelo(m);
+    const atual = m.id ? await Dados.obter('modelos', m.id) : null;
+    const reg = {
+      id: m.id || U.uuid(),
+      nome: m.nome.trim(),
+      versao: m.versao || '',
+      referencias: m.referencias || '',
+      variantes: Array.isArray(m.variantes) && m.variantes.length ? m.variantes : [{ id: 'padrao', nome: '', usa_peso: true }],
+      pesos: m.pesos || { 1: 'Leve', 2: 'Moderado', 4: 'Grave' },
+      classificacao: m.classificacao || [
+        { ate: 49.99, nome: 'Crítico' }, { ate: 69.99, nome: 'Baixo' }, { ate: 89.99, nome: 'Médio' }, { ate: 100, nome: 'Alto' }],
+      trava: m.trava || null,
+      orientacao: m.orientacao || '',
+      secoes: m.secoes,
+      ativo: atual ? atual.ativo !== false : true,
+    };
+    await Dados.salvar('modelos', reg);
+    return { reg, substituiu: !!atual };
+  }
+
+  /* ---------- tela ---------- */
+  App.registrar('cadastros', async (aba = 'unidades') => {
+    const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários']];
+    const conteudo = aba === 'modelos' ? await telaModelos() : aba === 'usuarios' ? await telaUsuarios() : await telaUnidades();
+    return h('div', { class: 'pagina' },
+      h('h1', null, 'Cadastros'),
+      h('div', { class: 'abas', role: 'tablist' }, abas.map(([id, nome]) =>
+        h('a', { class: 'aba' + (id === aba ? ' ativa' : ''), href: `#/cadastros/${id}`, role: 'tab', 'aria-selected': String(id === aba) }, nome))),
+      conteudo);
+  }, { admin: true });
+
+  async function telaUnidades() {
+    const [ests, unis] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades')]);
+    const editarEst = (e = {}) => formulario(e.id ? 'Editar estabelecimento' : 'Novo estabelecimento', [
+      { nome: 'nome', rotulo: 'Nome do estabelecimento', valor: e.nome },
+      { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', valor: e.id ? e.ativo !== false : true },
+    ], async (x) => {
+      if (!x.nome.trim()) throw new Error('Informe o nome.');
+      await Dados.salvar('estabelecimentos', { ...e, nome: x.nome.trim(), ativo: x.ativo });
+    });
+    const editarUni = (est, u = {}) => formulario(u.id ? `Editar unidade (${est.nome})` : `Nova unidade (${est.nome})`, [
+      { nome: 'nome', rotulo: 'Nome da unidade', valor: u.nome },
+      { nome: 'codigo', rotulo: 'Código (opcional)', valor: u.codigo, dica: 'Usado depois para abrir pelo QR code.' },
+      { nome: 'email', rotulo: 'E-mail do cliente (opcional)', tipo: 'email', valor: u.email, dica: 'Sugerido ao enviar o relatório.' },
+      { nome: 'areas', rotulo: 'Áreas (uma por linha)', tipo: 'textarea', linhas: 8, valor: (u.areas || []).join('\n'),
+        dica: 'Aparecem para escolher na não conformidade e organizam o relatório.' },
+      { nome: 'ativo', rotulo: 'Ativa', tipo: 'checkbox', valor: u.id ? u.ativo !== false : true },
+    ], async (x) => {
+      if (!x.nome.trim()) throw new Error('Informe o nome da unidade.');
+      if (x.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email.trim())) throw new Error('E-mail inválido.');
+      const areas = [...new Set(x.areas.split('\n').map((a) => a.trim()).filter(Boolean))];
+      await Dados.salvar('unidades', { ...u, estabelecimento_id: est.id, nome: x.nome.trim(), codigo: x.codigo.trim(), email: x.email.trim(), areas, ativo: x.ativo });
+    });
+
+    return h('div', null,
+      h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => editarEst() }, '＋ Novo estabelecimento')),
+      ests.length ? U.ordenar(ests, 'nome').map((e) => h('section', { class: 'cartao' + (e.ativo === false ? ' inativo' : '') },
+        h('div', { class: 'linha-titulo' },
+          h('h2', null, e.nome, e.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null),
+          h('div', null,
+            h('button', { class: 'link', onclick: () => editarEst(e) }, 'Editar'),
+            h('button', { class: 'btn secundario pequeno', onclick: () => editarUni(e) }, '＋ Unidade'))),
+        (() => {
+          const minhas = U.ordenar(unis.filter((u) => u.estabelecimento_id === e.id), 'nome');
+          return minhas.length ? h('div', { class: 'lista' }, minhas.map((u) => h('div', { class: 'linha-cad' + (u.ativo === false ? ' inativo' : '') },
+            h('div', null,
+              h('strong', null, u.nome), u.codigo ? h('span', { class: 'etiqueta' }, u.codigo) : null,
+              u.ativo === false ? h('span', { class: 'etiqueta' }, 'inativa') : null,
+              h('small', null, (u.areas || []).length ? `${u.areas.length} áreas: ${u.areas.join(' · ')}` : 'Sem áreas cadastradas')),
+            h('button', { class: 'link', onclick: () => editarUni(e, u) }, 'Editar'))))
+            : h('p', { class: 'vazio' }, 'Nenhuma unidade.');
+        })()))
+        : h('p', { class: 'vazio' }, 'Nenhum estabelecimento cadastrado.'));
+  }
+
+  async function telaModelos() {
+    const mods = U.ordenar(await Dados.listar('modelos'), 'nome');
+    const arquivo = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      try {
+        const m = JSON.parse(await f.text());
+        const { reg, substituiu } = await importarModelo(m);
+        U.aviso(`${substituiu ? 'Modelo atualizado' : 'Modelo importado'}: ${reg.nome}.`);
+        App.mostrar();
+      } catch (ex) { U.aviso('Não foi possível importar: ' + ex.message, 'erro'); }
+    } });
+    return h('div', null,
+      h('p', { class: 'dica' }, 'Os modelos de checklist são preparados a partir da planilha revisada e importados aqui. Avaliações já começadas guardam a versão com que foram abertas.'),
+      h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => arquivo.click() }, 'Importar modelo (.json)'), arquivo),
+      mods.length ? h('div', { class: 'lista' }, mods.map((m) => {
+        const itens = m.secoes.reduce((a, s) => a + s.itens.length, 0);
+        return h('div', { class: 'cartao linha-cad' + (m.ativo === false ? ' inativo' : '') },
+          h('div', null,
+            h('strong', null, m.nome), m.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null,
+            h('small', null, `${m.secoes.length} seções · ${itens} perguntas · tipos: ${(m.variantes || []).map((v) => v.nome || 'padrão').join(', ')}${m.versao ? ' · ' + m.versao : ''}`)),
+          h('button', { class: 'link', onclick: async () => {
+            m.ativo = m.ativo === false;
+            await Dados.salvar('modelos', m);
+            App.mostrar();
+          } }, m.ativo === false ? 'Reativar' : 'Desativar'));
+      })) : h('p', { class: 'vazio' }, 'Nenhum modelo importado.'));
+  }
+
+  async function telaUsuarios() {
+    const eu = Dados.sessao();
+    const usuarios = U.ordenar(await Dados.listar('usuarios'), 'nome');
+    const novo = () => formulario('Novo usuário', [
+      { nome: 'nome', rotulo: 'Nome' },
+      { nome: 'login', rotulo: 'Usuário (para entrar)', dica: 'Sem espaços. Ex.: ana.souza' },
+      { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', valor: 'AVALIADOR', opcoes: [['AVALIADOR', 'Avaliador (preenche checklists)'], ['ADMIN', 'Administrador (também cadastra)']] },
+      { nome: 'senha', rotulo: 'Senha inicial', tipo: 'password', dica: `Mínimo de ${Dados.SENHA_MIN} caracteres. Passe para a pessoa trocar depois.` },
+    ], (x) => Dados.criarUsuario(x, eu.login));
+    const trocar = (u) => formulario(`Nova senha para ${u.nome}`, [
+      { nome: 'senha', rotulo: 'Nova senha', tipo: 'password', dica: `Mínimo de ${Dados.SENHA_MIN} caracteres.` },
+      { nome: 'senha2', rotulo: 'Repita a nova senha', tipo: 'password' },
+    ], async (x) => {
+      if (x.senha !== x.senha2) throw new Error('As duas senhas não são iguais.');
+      await Dados.trocarSenha(u.id, x.senha);
+      U.aviso('Senha alterada.');
+    });
+    return h('div', null,
+      h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: novo }, '＋ Novo usuário')),
+      h('div', { class: 'lista' }, usuarios.map((u) => h('div', { class: 'cartao linha-cad' + (u.ativo ? '' : ' inativo') },
+        h('div', null,
+          h('strong', null, u.nome), h('span', { class: 'etiqueta' }, u.perfil === 'ADMIN' ? 'administrador' : 'avaliador'),
+          u.ativo ? null : h('span', { class: 'etiqueta' }, 'inativo'),
+          h('small', null, `usuário: ${u.login}`)),
+        h('div', null,
+          h('button', { class: 'link', onclick: () => trocar(u) }, 'Trocar senha'),
+          u.id === eu.id ? null : h('button', { class: 'link', onclick: async () => {
+            if (u.ativo && !(await U.confirmar(`Desativar ${u.nome}?`, 'A pessoa não consegue mais entrar. Nada do que ela fez é apagado.', 'Desativar', true))) return;
+            u.ativo = !u.ativo;
+            await Dados.salvar('usuarios', u);
+            App.mostrar();
+          } }, u.ativo ? 'Desativar' : 'Reativar'))))));
+  }
+
+  window.Cadastros = { importarModelo, validarModelo };
+})();

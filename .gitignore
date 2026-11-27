@@ -1,0 +1,11 @@
+# O repositório no GitHub é PÚBLICO (GitHub Pages gratuito).
+# Nada de cliente pode ir para lá: nomes, logos, lojas, áreas, checklists, planilhas.
+# Esses dados ficam só neste computador e na planilha do Google.
+DECISOES.md
+modelos/
+marca/
+testes/LEIA-ME.txt
+*.xlsx
+*.xls
+*.docx
+*.pdf
