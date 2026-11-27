@@ -112,14 +112,16 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, .resp:focus-visib
 
 /* ---------- preenchimento ---------- */
 body[data-tela=visita] #conteudo { padding-top: 0; }
-.cabecalho-visita { position: sticky; top: 52px; z-index: 10; background: var(--fundo); padding: .7rem 0 .5rem; border-bottom: 1px solid var(--linha); margin-bottom: .6rem; }
+.cabecalho-visita { position: sticky; top: var(--altura-topo, 52px); z-index: 10; background: var(--fundo); padding: .7rem 0 .5rem; border-bottom: 1px solid var(--linha); margin-bottom: .6rem; }
 .cab-linha { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
 .cab-unidade { font-weight: bold; color: var(--grafite); }
 .cab-modelo { color: var(--suave); font-size: .85rem; }
 .titulo-secao { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .titulo-secao small { flex-basis: 100%; color: var(--suave); font-weight: normal; font-size: .82rem; }
 .num-secao { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; border-radius: 50%; background: var(--grafite); color: var(--ouro); font-size: .95rem; }
-.botoes-secao { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.botoes-secao { display: flex; gap: .5rem; margin-top: .5rem; }
+.botoes-secao .btn { flex: 1 1 0; max-width: 260px; padding: .35rem .5rem; font-size: .85rem; white-space: nowrap; }
+.botoes-secao .curto { display: none; }
 
 .item { background: #fff; border: 1px solid var(--linha); border-left: 5px solid var(--linha); border-radius: var(--raio); padding: .8rem; margin-bottom: .7rem; box-shadow: var(--sombra); }
 .item.r-C { border-left-color: var(--verde); }
@@ -207,8 +209,9 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
   #conteudo { padding: .7rem; }
   .resp .resp-longo { display: none; }
   .resp .resp-curto { display: inline; font-size: .95rem; }
+  .botoes-secao .longo { display: none; }
+  .botoes-secao .curto { display: inline; }
   .linha2 { grid-template-columns: 1fr; }
-  .cabecalho-visita { top: 84px; }
   .rodape-visita .btn { padding: .5rem .6rem; font-size: .85rem; }
 }
 

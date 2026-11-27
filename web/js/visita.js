@@ -96,7 +96,12 @@
             h('div', { class: 'cab-unidade' }, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
             h('div', { class: 'cab-modelo' }, `${v.modelo.nome} · ${U.data(v.data)}`)),
           h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair')),
-        Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`));
+        Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`),
+        // Fica fixo no alto junto com o progresso (pedido do Marcelo em 27/11/2026).
+        pag < nSecoes ? h('div', { class: 'botoes-secao' },
+          h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('C') }, 'Restantes: Conforme'),
+          h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('NA') },
+            h('span', { class: 'longo' }, 'Restantes: Não aplicável'), h('span', { class: 'curto' }, 'Restantes: N/A'))) : null);
     }
 
     function contagemSecao(sec) {
@@ -119,6 +124,7 @@
     function irPara(i) {
       pag = Math.max(0, Math.min(nSecoes, i));
       sessionStorage.setItem(chavePag, pag);
+      desenharCabecalho();
       desenharCorpo();
       desenharRodape();
       window.scrollTo(0, 0);
@@ -155,9 +161,6 @@
         h('h2', { class: 'titulo-secao' }, h('span', { class: 'num-secao' }, sec.n), sec.nome,
           h('small', null, `Seção ${pag + 1} de ${nSecoes}`)),
         pag === 0 && v.modelo.orientacao ? h('p', { class: 'dica' }, v.modelo.orientacao) : '',
-        h('div', { class: 'botoes-secao' },
-          h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('C') }, 'Marcar restantes como Conforme'),
-          h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('NA') }, 'Restantes: Não aplicável')),
         ...sec.itens.map((it) => cartaoItem(it)));
     }
 

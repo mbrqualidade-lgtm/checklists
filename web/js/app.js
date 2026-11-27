@@ -58,6 +58,11 @@
   }
 
   function iniciar() {
+    // A faixa fixa da avaliação fica logo abaixo do topo, que muda de altura no celular.
+    const topoEl = document.getElementById('topo');
+    const medir = () => document.documentElement.style.setProperty('--altura-topo', topoEl.offsetHeight + 'px');
+    if (window.ResizeObserver) new ResizeObserver(medir).observe(topoEl);
+    medir();
     window.addEventListener('hashchange', mostrar);
     window.addEventListener('online', () => document.body.classList.remove('sem-rede'));
     window.addEventListener('offline', () => document.body.classList.add('sem-rede'));
