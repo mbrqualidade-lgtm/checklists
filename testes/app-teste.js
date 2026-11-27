@@ -7,7 +7,7 @@
   });
   const gs = await (await fetch('../servidor/Codigo.gs', { cache: 'no-store' })).text();
   await carregar(URL.createObjectURL(new Blob([gs], { type: 'text/javascript' })));
-  for (const f of ['config', 'nota', 'db', 'servidor', 'dados', 'sinc', 'app', 'telas', 'visita', 'cadastros', 'iniciar']) {
+  for (const f of ['config', 'nota', 'db', 'servidor', 'dados', 'sinc', 'fotos', 'app', 'telas', 'visita', 'cadastros', 'ajuda', 'iniciar']) {
     await carregar(`../web/js/${f}.js?t=${Date.now()}`);
   }
 
@@ -17,7 +17,7 @@
     await new Promise((ok) => { const r = indexedDB.deleteDatabase('checklists'); r.onsuccess = r.onerror = r.onblocked = ok; });
   }
   /* Guardar e trocar de "aparelho" (dados do navegador), para simular celular x computador. */
-  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas', 'fila'];
+  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas', 'fila'];  // fotos não entram (são imagens)
   window.TesteAparelho = {
     async guardar(nome) {
       const dados = { ls: {}, db: {} };
@@ -28,6 +28,7 @@
     async usar(nome) {
       const dados = JSON.parse(localStorage.getItem('teste.aparelho.' + nome));
       for (const t of TABELAS) { for (const r of await DB.listar(t)) await DB.apagar(t, r.id); for (const r of dados.db[t]) await DB.gravar(t, r); }
+      for (const r of await DB.listar('fotos')) await DB.apagar('fotos', r.id); // o outro aparelho começa sem as fotos
       for (const k of Object.keys(localStorage)) if (k.startsWith('checklists.')) localStorage.removeItem(k);
       for (const [k, v] of Object.entries(dados.ls)) localStorage.setItem(k, v);
     },

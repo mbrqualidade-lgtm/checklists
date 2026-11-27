@@ -12,7 +12,7 @@
  * Depois de mudar este código: Implantar > Gerenciar implantações > editar (lápis) > Versão: Nova versão.
  */
 
-const VERSAO_SERVIDOR = '2026-11-27';
+const VERSAO_SERVIDOR = '2026-11-27-fotos';
 const ABAS = {
   usuarios: 'Usuarios',
   estabelecimentos: 'Estabelecimentos',
@@ -27,6 +27,8 @@ const PEDACO = 40000;             // uma célula aceita até 50 mil caracteres
 const SESSAO_DIAS = 30;           // depois disso o aparelho pede a senha de novo para sincronizar
 const MAX_TENTATIVAS = 5;         // senha errada: bloqueia o usuário por 15 minutos
 const MAX_MUDANCAS = 50;
+const MAX_FOTO = 6 * 1024 * 1024;  // tamanho máximo do texto da foto (o app já manda reduzida, ~300 KB)
+const PASTA_FOTOS = 'Checklists - fotos';
 
 /* ======================= menu na planilha ======================= */
 
@@ -42,12 +44,14 @@ function instalar() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   for (const nome of Object.values(ABAS)) criarAba_(ss, nome, CAB);
   criarAba_(ss, 'Sessoes', ['token_hash', 'usuario_id', 'login', 'criada', 'validade']);
+  criarAba_(ss, 'Fotos', ['id', 'visita_id', 'arquivo_drive', 'autor', 'quando']);
+  pastaFotos_(); // cria a pasta no Drive e pede a autorização do Drive na primeira vez
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('SEGREDO')) p.setProperty('SEGREDO', Utilities.getUuid() + Utilities.getUuid());
   let msg;
   if (temUsuarios_()) {
     p.deleteProperty('CODIGO_INSTALACAO');
-    msg = 'Instalação já concluída: o administrador já existe. Nada foi alterado.';
+    msg = 'Tudo certo: abas e pasta de fotos conferidas. O administrador já existe, então não há código de instalação.';
   } else {
     let codigo = p.getProperty('CODIGO_INSTALACAO');
     if (!codigo) {
@@ -98,6 +102,8 @@ function tratar_(p) {
     case 'instalar': return instalarAdmin_(p);
     case 'sincronizar': return sincronizar_(usuarioDaSessao_(p.token), p);
     case 'sair': encerrarSessao_(p.token); return { ok: true };
+    case 'foto': return receberFoto_(usuarioDaSessao_(p.token), p);
+    case 'baixarFoto': return devolverFoto_(usuarioDaSessao_(p.token), p);
   }
   falha_('Ação desconhecida.');
 }
@@ -436,3 +442,69 @@ function conferir_(u, tabela, reg, atual, linhas) {
   reg.autor = u.login;
   return reg;
 }
+
+/* ======================= fotos (Google Drive) ======================= */
+/* Pasta "Checklists - fotos" no Drive do Marcelo, com uma subpasta por avaliação.
+ * Cada foto tem o ID gerado no aparelho; a aba Fotos liga o ID ao arquivo no Drive.
+ * Reenviar a mesma foto não duplica. */
+
+function pastaFotos_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('PASTA_FOTOS');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* apagada: cria de novo */ } }
+  const pasta = DriveApp.createFolder(PASTA_FOTOS);
+  props.setProperty('PASTA_FOTOS', pasta.getId());
+  return pasta;
+}
+
+function pastaDaVisita_(v) {
+  const nome = [v.data || '', v.estabelecimento_nome || '', v.unidade_nome || '', String(v.id).slice(0, 8)].join(' ').trim();
+  const raiz = pastaFotos_();
+  const it = raiz.getFoldersByName(nome);
+  return it.hasNext() ? it.next() : raiz.createFolder(nome);
+}
+
+function abaFotos_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  return ss.getSheetByName('Fotos') || criarAba_(ss, 'Fotos', ['id', 'visita_id', 'arquivo_drive', 'autor', 'quando']);
+}
+
+function acharFoto_(sh, id) {
+  const n = sh.getLastRow();
+  if (n < 2) return null;
+  const vals = sh.getRange(2, 1, n - 1, 3).getValues();
+  const l = vals.find((x) => x[0] === id);
+  return l ? { id: l[0], visita_id: l[1], arquivo: l[2] } : null;
+}
+
+function receberFoto_(u, p) {
+  const id = String(p.id || '');
+  if (!/^[0-9a-f-]{36}$/.test(id)) falha_('Foto com ID inválido.');
+  if (p.tipo !== 'image/jpeg') falha_('Formato de foto não aceito.');
+  const b64 = String(p.base64 || '');
+  if (!b64 || b64.length > MAX_FOTO) falha_('Foto vazia ou grande demais.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    const sh = abaFotos_();
+    const ja = acharFoto_(sh, id);
+    if (ja) return { ok: true, id, repetido: true };
+    const v = lerTabela_('visitas').map((l) => l.reg).find((x) => x.id === String(p.visita_id || ''));
+    if (!v) falha_('A avaliação desta foto ainda não chegou ao servidor. Tenta de novo depois.', 'aguarde');
+    if (u.perfil !== 'ADMIN' && v.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
+    const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', id + '.jpg');
+    const arquivo = pastaDaVisita_(v).createFile(blob);
+    sh.appendRow([id, v.id, arquivo.getId(), u.login, new Date().toISOString()]);
+    return { ok: true, id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function devolverFoto_(u, p) {
+  const f = acharFoto_(abaFotos_(), String(p.id || ''));
+  if (!f) falha_('Foto ainda não enviada pelo aparelho que a tirou.', 'aguarde');
+  const blob = DriveApp.getFileById(f.arquivo).getBlob();
+  return { ok: true, id: f.id, tipo: 'image/jpeg', base64: Utilities.base64Encode(blob.getBytes()) };
+}
+

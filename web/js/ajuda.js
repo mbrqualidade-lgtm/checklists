@@ -1,0 +1,86 @@
+/* Ajuda de uso do app (link "Ajuda" no topo e na tela de entrada).
+ * ATUALIZAR este texto sempre que o app mudar. */
+(function () {
+  'use strict';
+  const { h } = U;
+
+  // [título, [parágrafos ou listas]]; lista = array de textos. Seções com "admin: true" só para administrador.
+  const SECOES = [
+    { titulo: 'Entrar no app', blocos: [
+      'Cada pessoa entra com o usuário e a senha que o administrador cadastrou. Não é preciso conta Google.',
+      'Vale em qualquer aparelho: celular, tablet ou computador. Para instalar no celular, abra o endereço no navegador e use "Adicionar à tela inicial" (ou "Instalar app").',
+      'Sem internet, entra quem já entrou antes naquele aparelho. Para enviar o que fez, é preciso entrar de novo com internet (Sair e Entrar).',
+      'Esqueceu a senha? Peça ao administrador: ele cria uma senha nova em Cadastros > Usuários.',
+      'Senha errada 5 vezes seguidas bloqueia o usuário por 15 minutos.',
+    ] },
+    { titulo: 'Fazer uma avaliação', blocos: [
+      'Em Início, toque em "+ Nova avaliação", escolha o estabelecimento, a unidade, o checklist e a data, e toque em Começar.',
+      'O checklist é dividido em seções. Use "Próxima" e "Anterior" embaixo, ou escolha a seção na lista do meio.',
+      'Cada pergunta tem 4 respostas:',
+      ['Conforme (C): está certo.', 'Não conforme (NC): há um problema. A descrição é obrigatória.', 'Não aplicável (N/A): não existe naquela loja. Não entra na nota.', 'Não avaliado (N/Av): não deu para ver. Não entra na nota e aparece no relatório.'],
+      'Tocar de novo na mesma resposta desmarca.',
+      'No alto ficam os botões "Restantes: Conforme" e "Restantes: Não aplicável": marcam de uma vez as perguntas ainda sem resposta da seção. As já respondidas não mudam.',
+      '"✎ Comentário" guarda uma anotação na pergunta. "? Ajuda" (quando aparece) explica a pergunta.',
+      'Cada problema entra em uma pergunta só: a do local onde foi visto.',
+    ] },
+    { titulo: 'Não conformidade', blocos: [
+      'Ao marcar NC, aparecem: descrição (obrigatória), área/local onde foi visto, fotos, ação corretiva e plano de ação (estes últimos opcionais).',
+      'A área serve para o relatório agrupar os problemas por local da loja.',
+    ] },
+    { titulo: 'Fotos', blocos: [
+      'Na não conformidade e na observação geral, toque em "📷 Foto". O celular oferece a câmera ou a galeria. Pode pôr várias fotos.',
+      'O app reduz a foto antes de guardar, para não pesar no celular nem demorar para enviar.',
+      'Toque na miniatura para ver grande; o "×" tira a foto da avaliação.',
+      'Sem internet, a foto fica guardada no aparelho e é enviada depois, junto com as respostas. As fotos vão para a pasta "Checklists - fotos" no Google Drive do administrador, uma pasta por avaliação.',
+    ] },
+    { titulo: 'Observações gerais', blocos: [
+      'É a última página da avaliação. Serve para pontos que não estão no checklist.',
+      'Cada observação tem área, descrição (obrigatória), fotos e recomendação. Não entra na nota; sai no relatório separada por área.',
+    ] },
+    { titulo: 'Salvar, sair e fechar', blocos: [
+      'Tudo é salvo sozinho a cada toque. "Salvar e sair" volta ao Início; a avaliação fica em "Em andamento".',
+      'Para terminar, vá à última página e toque em "Fechar avaliação". O app mostra o que falta (por exemplo, NC sem descrição) e leva até lá.',
+      'Depois de fechada, a avaliação não pode mais ser alterada.',
+    ] },
+    { titulo: 'A nota', blocos: [
+      'O app mostra sempre duas notas:',
+      ['Com peso: soma dos pesos dos itens conformes ÷ soma dos pesos dos itens avaliados. Pesos: Leve 1, Moderado 2, Grave 4, Gravíssimo 8.', 'Sem peso: itens conformes ÷ itens avaliados.'],
+      'Não aplicável e não avaliado ficam fora da conta.',
+      'Classificação: até 49,99% Crítico; até 69,99% Baixo; até 89,99% Médio; 90% ou mais Alto.',
+      'Se houver item grave ou gravíssimo não conforme, a classificação fica no máximo em Médio (a nota em % não muda).',
+    ] },
+    { titulo: 'Internet e sincronização', blocos: [
+      'O app funciona sem internet. Tudo fica guardado no aparelho e é enviado quando a internet volta.',
+      'No topo aparece a situação:',
+      ['Sincronizado: está tudo no servidor.', '"3 a enviar": há coisas esperando para subir.', 'Sem conexão: sem internet; continua salvando no aparelho.', 'Entre de novo para enviar: você entrou sem internet; saia e entre de novo com internet.', '"1 não enviado": o servidor recusou algo. Toque para ver o motivo.'],
+      'Ao sair do app, o que não foi enviado continua guardado e sobe na próxima entrada com internet.',
+    ] },
+    { titulo: 'Começar num aparelho e terminar em outro', blocos: [
+      'A avaliação aberta aparece em "Em andamento" nos outros aparelhos do mesmo usuário, com a etiqueta "aberta em outro aparelho".',
+      'Abra e toque em "Continuar neste aparelho" (precisa de internet). O outro aparelho passa a só visualizar.',
+      'Se o aparelho anterior tinha respostas ainda não enviadas, elas entram quando ele se conectar. Numa pergunta respondida nos dois, vale a do aparelho atual.',
+    ] },
+    { titulo: 'Cadastros (administrador)', admin: true, blocos: [
+      'Unidades e áreas: cadastre o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
+      'Checklists: importados a partir de um arquivo preparado da planilha revisada. Avaliações já começadas guardam a versão com que foram abertas.',
+      'Usuários: crie avaliadores (preenchem checklists) e administradores (também cadastram). "Trocar senha" cria uma senha nova. "Desativar" corta o acesso em todos os aparelhos; nada do que a pessoa fez é apagado.',
+      'Tudo o que é cadastrado aqui desce sozinho para os outros aparelhos.',
+    ] },
+    { titulo: 'Problemas comuns', blocos: [
+      ['O app não mostra a novidade: abra com internet, feche e abra de novo.', 'Errei numa avaliação fechada: não dá para mudar; anote numa observação na próxima visita ou fale com o administrador.', 'Foto aparece como "sem foto aqui": ela ainda não foi enviada pelo aparelho que a tirou.'],
+    ] },
+  ];
+
+  App.registrar('ajuda', () => {
+    const admin = Dados.ehAdmin();
+    const secoes = SECOES.filter((s) => !s.admin || admin);
+    return h('div', { class: 'pagina estreita ajuda-app' },
+      h('h1', null, 'Ajuda'),
+      h('nav', { class: 'cartao indice-ajuda' }, h('ol', null, secoes.map((s, i) =>
+        h('li', null, h('a', { href: '#', onclick: (e) => { e.preventDefault(); document.getElementById('ajuda-' + i).scrollIntoView({ behavior: 'smooth' }); } }, s.titulo))))),
+      secoes.map((s, i) => h('section', { class: 'cartao', id: 'ajuda-' + i },
+        h('h2', null, s.titulo),
+        s.blocos.map((b) => (Array.isArray(b) ? h('ul', null, b.map((x) => h('li', null, x))) : h('p', null, b))))),
+      h('div', { class: 'botoes' }, h('button', { class: 'btn secundario', onclick: () => history.length > 1 ? history.back() : App.ir('#/inicio') }, 'Voltar')));
+  }, { publica: true });
+})();

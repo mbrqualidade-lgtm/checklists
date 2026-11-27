@@ -75,6 +75,13 @@ O usuário antigo, criado só no aparelho antes do servidor, deixa de valer.
 - Desativar um usuário em Cadastros corta o acesso dele em todos os aparelhos na próxima sincronização.
 - Começou no celular e quer terminar no computador (ou o contrário)? Abra a avaliação em "Em andamento" e toque em **Continuar neste aparelho** (precisa de internet). O outro aparelho passa a só visualizar.
 
+## Atualização das fotos (27/11/2026)
+
+1. Abra o arquivo `servidor\Codigo.gs` no Bloco de Notas, **Ctrl+A**, **Ctrl+C**.
+2. Na planilha: **Extensões > Apps Script**. Clique no código, **Ctrl+A**, **Delete**, **Ctrl+V** e salve (disquete).
+3. Volte à planilha, **F5**, e clique em **Checklists > Instalar / mostrar código de instalação**. O Google pede autorização de novo (agora para o Drive): Avançado > Acessar > Permitir. Clique no menu de novo: deve aparecer "Tudo certo: abas e pasta de fotos conferidas".
+4. No Apps Script: **Implantar > Gerenciar implantações** > lápis (editar) > Versão: **Nova versão** > **Implantar**. O endereço continua o mesmo.
+
 ## Se um dia eu mudar o script
 
 Eu aviso e mando o arquivo novo. Você cola de novo (passo 2) e depois:

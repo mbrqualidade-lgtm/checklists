@@ -45,6 +45,7 @@
       h('a', { class: 'marca', href: '#/inicio' }, h('span', { class: 'marca-icone', 'aria-hidden': 'true' }, '✓'), 'Checklists'),
       logado ? h('nav', null,
         h('a', { href: '#/inicio' }, 'Início'),
+        h('a', { href: '#/ajuda' }, 'Ajuda'),
         Dados.ehAdmin() ? h('a', { href: '#/cadastros' }, 'Cadastros') : null,
         h('span', { id: 'sinc', class: 'sinc', hidden: true, 'aria-live': 'polite' }),
         h('span', { class: 'usuario', title: 'Usuário' }, s.nome),

@@ -124,6 +124,30 @@
     computeDigest: (alg, s) => comSinal(sha256(utf8(s))),
     computeHmacSha256Signature: (v, k) => comSinal(hmac(v, k)),
   };
+  /* Drive: pastas e arquivos guardados no localStorage (só fotos pequenas de teste). */
+  const drive = JSON.parse(localStorage.getItem('gas-falso.drive') || '{"pastas":{},"arquivos":{},"seq":0}');
+  const gravarDrive = () => localStorage.setItem('gas-falso.drive', JSON.stringify(drive));
+  let seq = drive.seq || 0;
+  function pasta(id) {
+    const p = drive.pastas[id];
+    return {
+      getId: () => id,
+      getFoldersByName: (n) => { const l = Object.values(drive.pastas).filter((x) => x.pai === id && x.nome === n); let i = 0; return { hasNext: () => i < l.length, next: () => pasta(l[i++].id) }; },
+      createFolder: (n) => { const nid = 'pasta' + (drive.seq = ++seq); drive.pastas[nid] = { id: nid, nome: n, pai: id }; gravarDrive(); return pasta(nid); },
+      createFile: (blob) => { const nid = 'arq' + (drive.seq = ++seq); drive.arquivos[nid] = { id: nid, pai: id, nome: blob.nome, bytes: blob.bytes }; gravarDrive(); return { getId: () => nid }; },
+      nome: p && p.nome,
+    };
+  }
+  window.DriveApp = {
+    createFolder: (n) => { const nid = 'pasta' + (drive.seq = ++seq); drive.pastas[nid] = { id: nid, nome: n, pai: 'raiz' }; gravarDrive(); return pasta(nid); },
+    getFolderById: (id) => { if (!drive.pastas[id]) throw new Error('não existe'); return pasta(id); },
+    getFileById: (id) => ({ getBlob: () => ({ getBytes: () => drive.arquivos[id].bytes }) }),
+  };
+  window.Utilities.newBlob = (bytes, tipo, nome) => ({ bytes, tipo, nome });
+  window.Utilities.base64Decode = (b64) => { const bin = atob(b64); return [...bin].map((c) => { const x = c.charCodeAt(0); return x > 127 ? x - 256 : x; }); };
+  window.Utilities.base64Encode = (bytes) => btoa(bytes.map((b) => String.fromCharCode(b & 255)).join(''));
+  window.ServidorFalsoDrive = drive;
+
   window.ContentService = { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ setMimeType() { return this; }, getContent: () => t }) };
   window.Logger = { log: console.log };
 
@@ -137,7 +161,7 @@
       this.pedidos.push(p.acao);
       return window.doPost({ postData: { contents: corpo } }).getContent();
     },
-    zerar() { est = { abas: {}, props: {} }; gravar(); cache.clear(); },
+    zerar() { est = { abas: {}, props: {} }; gravar(); cache.clear(); localStorage.removeItem('gas-falso.drive'); },
     estado: () => est,
     linhas: (aba) => (est.abas[aba] ? est.abas[aba].linhas : []),
   };

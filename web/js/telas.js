@@ -53,7 +53,7 @@
       primeiro ? campo('Repita a senha', campos.senha2) : null,
       erro, botao);
     setTimeout(() => (comCodigo ? campos.codigo : primeiro ? campos.nome : campos.login).focus());
-    return h('div', { class: 'centro' }, form);
+    return h('div', { class: 'centro' }, form, h('p', { class: 'dica', style: { textAlign: 'center' } }, h('a', { href: '#/ajuda' }, 'Ajuda: como usar o app')));
   }, { publica: true });
 
   function campo(rotulo, input, dica) {

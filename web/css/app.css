@@ -222,3 +222,15 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .sinc.offline, .sinc.entrar { background: var(--amarelo); }
 .sinc.erro { background: var(--vermelho, #b3261e); }
 .modal p { white-space: pre-line; }
+
+/* Fotos */
+.fotos { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+.foto-mini { position: relative; width: 72px; height: 72px; border-radius: 8px; overflow: hidden; background: var(--cinza-claro); border: 1px solid var(--linha); }
+.foto-mini.sem-foto::after { content: 'sem foto aqui'; position: absolute; inset: 0; display: grid; place-items: center; font-size: .65rem; color: var(--suave); text-align: center; }
+.foto-abrir { padding: 0; border: 0; background: none; width: 100%; height: 100%; cursor: zoom-in; }
+.foto-abrir img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-remover { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; }
+.foto-fundo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; background: rgba(0,0,0,.85); }
+.foto-grande { max-width: 96vw; max-height: 82vh; border-radius: 6px; }
+.foto-falta { color: #fff; }
+

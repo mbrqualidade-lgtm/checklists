@@ -5,8 +5,8 @@
   'use strict';
 
   const NOME = 'checklists';
-  const VERSAO = 2; // 2: tabela 'fila' (o que falta enviar ao servidor)
-  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas', 'fila'];
+  const VERSAO = 3; // 2: tabela 'fila' (o que falta enviar ao servidor); 3: 'fotos'
+  const TABELAS = ['config', 'usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas', 'fila', 'fotos'];
   let conexao;
 
   function abrir() {

@@ -55,7 +55,8 @@
     const atualizar = async (tipo) => {
       fila = await DB.listar('fila');
       const minha = minhaFila(fila, s);
-      mudarEstado({ tipo, pendentes: minha.filter((x) => !x.erro).length, recusados: minha.filter((x) => x.erro) });
+      const fotos = await Fotos.pendentes(s);
+      mudarEstado({ tipo, pendentes: minha.filter((x) => !x.erro).length + fotos.filter((f) => !f.erro).length, recusados: minha.filter((x) => x.erro) });
     };
     if (!s.token) return atualizar('entrar');
     if (!navigator.onLine) return atualizar('offline');
@@ -126,6 +127,12 @@
 
       fila = await DB.listar('fila');
       if (!minhaFila(fila, s).some((x) => !x.erro)) break;
+    }
+    // Fotos: depois das avaliações (o servidor precisa conhecer a avaliação de cada foto).
+    try { await Fotos.enviarPendentes(s); }
+    catch (e) {
+      if (e.codigo === 'sessao') return atualizar('entrar');
+      await atualizar('offline'); agendar(60000); return;
     }
     await atualizar('ok');
     // Atualiza a tela se chegou algo novo (menos durante o preenchimento, para não atrapalhar).
