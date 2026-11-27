@@ -28,7 +28,7 @@
       'A área serve para o relatório agrupar os problemas por local da loja.',
     ] },
     { titulo: 'Fotos', blocos: [
-      'Na não conformidade e na observação geral, toque em "📷 Foto". O celular oferece a câmera ou a galeria. Pode pôr várias fotos.',
+      'Na não conformidade e na observação geral: "📷 Câmera" abre a câmera para tirar a foto na hora; "🖼 Galeria" escolhe fotos já tiradas (várias de uma vez). Pode pôr quantas fotos quiser.',
       'O app reduz a foto antes de guardar, para não pesar no celular nem demorar para enviar.',
       'Toque na miniatura para ver grande; o "×" tira a foto da avaliação.',
       'Sem internet, a foto fica guardada no aparelho e é enviada depois, junto com as respostas. As fotos vão para a pasta "Checklists - fotos" no Google Drive do administrador, uma pasta por avaliação.',

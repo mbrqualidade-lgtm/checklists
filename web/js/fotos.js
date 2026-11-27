@@ -137,7 +137,8 @@
   /* Galeria de um item. lista = array de IDs (alterado aqui); aoMudar() grava a avaliação. */
   function galeria(visitaId, lista, editavel, aoMudar) {
     const caixa = h('div', { class: 'fotos' });
-    const entrada = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async (e) => {
+    // Dois campos: com "capture" o celular abre a câmera direto; sem ele, abre a galeria.
+    const aoEscolher = async (e) => {
       const arquivos = [...e.target.files];
       e.target.value = '';
       for (const a of arquivos) {
@@ -146,12 +147,15 @@
       }
       await aoMudar();
       desenhar();
-    } });
+    };
+    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: aoEscolher });
+    const galeriaArq = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: aoEscolher });
     function desenhar() {
       caixa.replaceChildren(
         ...lista.map((id) => miniatura(id, editavel ? (x) => { lista.splice(lista.indexOf(x), 1); aoMudar(); desenhar(); } : null)),
-        editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => entrada.click() }, '📷 Foto') : null,
-        entrada);
+        editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => camera.click() }, '📷 Câmera') : null,
+        editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => galeriaArq.click() }, '🖼 Galeria') : null,
+        camera, galeriaArq);
     }
     desenhar();
     return caixa;
