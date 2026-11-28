@@ -68,11 +68,13 @@
       'Se houver item grave ou gravíssimo não conforme, a classificação fica no máximo em Médio (a nota em % não muda).',
     ] },
     { titulo: 'Relatório em PDF', blocos: [
-      'Na tela de resultado da avaliação, toque em "Relatório em PDF" (com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia).',
+      'Ao fechar a avaliação, a tela de resultado mostra o botão "Salvar e enviar relatório". Ele também aparece ao abrir uma avaliação fechada em Início. Com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia.',
       'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
-      'Toque em "Baixar PDF": o app monta o arquivo (leva alguns segundos; o andamento aparece ao lado) e ele vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
-      'No celular aparece também "Compartilhar": manda o PDF direto para o Google Drive, WhatsApp, e-mail etc.',
-      'Os botões só liberam depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
+      'O app monta o PDF sozinho (leva alguns segundos; o andamento aparece no alto). Quando aparece "PDF pronto", os botões liberam.',
+      '"Salvar PDF": o arquivo vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
+      '"Enviar por WhatsApp ou e-mail" (celular): abre a lista do aparelho já com o PDF anexado. Escolha WhatsApp, e-mail, Google Drive etc. e a conversa ou o destinatário.',
+      'No computador que não tem essa lista, aparecem "Enviar por e-mail" e "Enviar por WhatsApp": o app salva o PDF em Downloads e abre o e-mail (já com o e-mail do cliente, se estiver no cadastro da unidade) ou o WhatsApp; aí é só anexar o arquivo.',
+      'Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',
       'No PDF, as páginas são imagens: o texto não pode ser selecionado nem copiado.',
     ] },
     { titulo: 'Internet e sincronização', blocos: [

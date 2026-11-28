@@ -524,6 +524,10 @@
           h('div', { class: 'cab-modelo' }, `Visita de ${U.data(v.data)} · avaliador: ${v.usuario}`),
           v.status !== 'FECHADA' ? h('span', { class: 'etiqueta' }, 'Em andamento') : null),
         h('div', { class: 'placares' }, placar(t, ambas.temPeso ? 'Com peso' : ''), ambas.temPeso ? placar(ts, 'Sem peso') : null)),
+      // Fim da avaliação: salvar e enviar o relatório (pedido do Marcelo em 27/11/2026).
+      v.status === 'FECHADA' ? h('div', { class: 'cartao destaque enviar-rel' },
+        h('p', null, 'Avaliação fechada. Salve o relatório em PDF ou envie por WhatsApp ou e-mail.'),
+        h('button', { class: 'btn ouro grande', onclick: () => App.ir(`#/relatorio/${v.id}`) }, 'Salvar e enviar relatório')) : null,
       h('section', { class: 'cartao' },
         h('h2', null, 'Nota por seção'),
         h('div', { class: 'tabela-rolagem' }, h('table', { class: 'tabela' },
@@ -550,6 +554,6 @@
       h('div', { class: 'botoes' },
         h('button', { class: 'btn secundario', onclick: () => App.ir('#/inicio') }, 'Voltar ao início'),
         podeEditar(v) || emOutroAparelho(v) ? h('button', { class: 'btn primario', onclick: () => App.ir(`#/visita/${v.id}`) }, 'Continuar preenchendo') : null,
-        h('button', { class: 'btn ouro', onclick: () => App.ir(`#/relatorio/${v.id}`) }, v.status === 'FECHADA' ? 'Relatório em PDF' : 'Prévia do relatório')));
+        h('button', { class: 'btn ouro', onclick: () => App.ir(`#/relatorio/${v.id}`) }, v.status === 'FECHADA' ? 'Salvar e enviar relatório' : 'Prévia do relatório')));
   });
 })();

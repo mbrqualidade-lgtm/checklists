@@ -72,20 +72,48 @@
       const antes = info.textContent;
       botoesPdf.forEach((b) => { b.disabled = true; });
       try { await fn(); info.textContent = antes; }
-      catch (e) { if (e && e.name === 'AbortError') info.textContent = antes; else { console.error(e); info.textContent = 'Não foi possível gerar o PDF: ' + (e.message || e); } }
+      catch (e) { if (e && e.name === 'AbortError') info.textContent = antes; else { console.error(e); info.textContent = 'Não foi possível: ' + (e.message || e); } }
       finally { botoesPdf.forEach((b) => { b.disabled = false; }); }
     }
-    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => acao(async () => {
+    const uni = v.unidade_id ? await Dados.obter('unidades', v.unidade_id) : null;
+    const emailCliente = (uni && uni.email) || '';
+    const salvar = async () => {
       const blob = await obterPdf();
       Pdf.baixar(blob, nomeArquivo(v) + '.pdf');
-      U.aviso(`PDF baixado (${Math.round(blob.size / 1024)} KB). Está na pasta Downloads.`);
-    }) }, 'Baixar PDF');
+      return blob;
+    };
+    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => acao(async () => {
+      const blob = await salvar();
+      U.aviso(`PDF salvo (${Math.round(blob.size / 1024)} KB). Está na pasta Downloads.`);
+    }) }, 'Salvar PDF');
+    // Enviar (pedido do Marcelo em 27/11/2026): no celular abre a lista do aparelho (WhatsApp, e-mail, Drive...)
+    // já com o PDF anexado. O PDF fica pronto antes do toque: o aparelho só aceita compartilhar logo depois do toque.
     const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }));
-    const botaoComp = podeCompartilhar ? h('button', { class: 'btn secundario', disabled: true, onclick: () => acao(async () => {
+    const textoMsg = `Relatório da avaliação de ${U.data(v.data)} – ${v.estabelecimento_nome} · ${v.unidade_nome}.`;
+    const botaoComp = podeCompartilhar ? h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
       const blob = await obterPdf();
-      await navigator.share({ files: [new File([blob], nomeArquivo(v) + '.pdf', { type: 'application/pdf' })], title: nomeArquivo(v) });
-    }) }, 'Compartilhar') : null;
-    const botoesPdf = [botaoPdf, botaoComp].filter(Boolean);
+      try {
+        await navigator.share({ files: [new File([blob], nomeArquivo(v) + '.pdf', { type: 'application/pdf' })], title: nomeArquivo(v) });
+      } catch (e) {
+        if (e && e.name === 'NotAllowedError') throw new Error('o aparelho não abriu o envio. Toque de novo em "Enviar".');
+        throw e;
+      }
+    }) }, 'Enviar por WhatsApp ou e-mail') : null;
+    // Sem compartilhar (alguns computadores): salva o PDF e abre o e-mail ou o WhatsApp para anexar.
+    const botaoEmail = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
+      await salvar();
+      const corpo = `${textoMsg}
+
+(Anexe o arquivo "${nomeArquivo(v)}.pdf", que está na pasta Downloads.)`;
+      location.href = `mailto:${encodeURIComponent(emailCliente)}?subject=${encodeURIComponent(nomeArquivo(v))}&body=${encodeURIComponent(corpo)}`;
+      U.aviso('PDF salvo em Downloads. Anexe o arquivo no e-mail que abriu.');
+    }) }, 'Enviar por e-mail');
+    const botaoZap = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
+      await salvar();
+      window.open(`https://wa.me/?text=${encodeURIComponent(textoMsg)}`, '_blank', 'noopener');
+      U.aviso('PDF salvo em Downloads. No WhatsApp, escolha a conversa e anexe o arquivo.');
+    }) }, 'Enviar por WhatsApp');
+    const botoesPdf = [botaoPdf, botaoComp, botaoEmail, botaoZap].filter(Boolean);
     const barra = h('div', { class: 'rel-barra' },
       h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, '◀ Voltar'),
       ...botoesPdf, info);
@@ -319,10 +347,11 @@
         await new Promise((ok) => setTimeout(ok, 250));
       await Promise.all(imagens);
       const faltam = paginas.querySelectorAll('.rel-foto.falta').length;
+      try { await obterPdf(); } catch (e) { console.error(e); pdfPronto = null; } // deixa pronto para o envio sair na hora
       botoesPdf.forEach((b) => { b.disabled = false; });
-      info.textContent = `${todas.length} ${todas.length === 1 ? 'página' : 'páginas'}` +
+      info.textContent = `PDF pronto: ${todas.length} ${todas.length === 1 ? 'página' : 'páginas'}` +
         (faltam ? ` · ${faltam} ${faltam === 1 ? 'foto não disponível' : 'fotos não disponíveis'} neste aparelho` : '') +
-        (podeCompartilhar ? ' · "Compartilhar" manda para o Drive, WhatsApp ou e-mail.' : '');
+        (podeCompartilhar ? ' · "Enviar" abre WhatsApp, e-mail, Drive…' : '');
     });
 
     return raiz;
