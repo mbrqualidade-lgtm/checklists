@@ -44,6 +44,7 @@
     let v = await Dados.obter('visitas', id);
     if (!v && Servidor.ativo() && Dados.sessao() && Dados.sessao().token) { await Sinc.agora(); v = await Dados.obter('visitas', id); }
     if (!v) throw new Error('Avaliação não encontrada neste aparelho.');
+    if (v.ativo === false) throw new Error('Esta avaliação foi excluída.');
 
     const est = v.estabelecimento_id ? await Dados.obter('estabelecimentos', v.estabelecimento_id) : null;
     const logo = (est && est.logo) || '';
@@ -306,7 +307,7 @@
     const temResp = !!(ass.imagem || String(ass.nome || '').trim());
     add(h('div', { class: 'rel-assinaturas' },
       h('div', { class: 'rel-assin' },
-        h('div', { class: 'img' }),
+        h('div', { class: 'img' }, v.assinatura_avaliador && v.assinatura_avaliador.imagem ? h('img', { src: v.assinatura_avaliador.imagem, alt: 'Assinatura' }) : null),
         h('div', { class: 'lin' }),
         h('div', { class: 'nome' }, avaliador),
         h('div', { class: 'cargo' }, 'AVALIADOR(A)')),

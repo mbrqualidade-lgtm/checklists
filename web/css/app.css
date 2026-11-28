@@ -275,3 +275,5 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .marcar-dica { color: #fff; font-size: .8rem; opacity: .8; text-align: center; }
 .marcar-rodape { display: flex; gap: .6rem; }
 .foto-fundo .botoes { margin: 0; }
+.cab-botoes { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; }
+.link.pequeno { font-size: .8rem; }

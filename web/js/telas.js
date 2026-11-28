@@ -66,9 +66,9 @@
     const [visitas, unidades, modelos] = await Promise.all([Dados.listar('visitas'), Dados.listar('unidades'), Dados.listar('modelos')]);
     const meuAparelho = Dados.aparelho();
     // Em andamento: as minhas, deste aparelho e (com servidor) as abertas em outro aparelho.
-    const abertas = visitas.filter((v) => v.status === 'ABERTA' && v.usuario === s.login && (v.aparelho === meuAparelho || Servidor.ativo()))
+    const abertas = visitas.filter((v) => v.ativo !== false && v.status === 'ABERTA' && v.usuario === s.login && (v.aparelho === meuAparelho || Servidor.ativo()))
       .sort((a, b) => String(b.data).localeCompare(String(a.data)));
-    const fechadas = visitas.filter((v) => v.status === 'FECHADA')
+    const fechadas = visitas.filter((v) => v.ativo !== false && v.status === 'FECHADA')
       .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.alterado).localeCompare(String(a.alterado)))
       .slice(0, 30);
     const pronto = unidades.some((u) => u.ativo !== false) && modelos.some((m) => m.ativo !== false);

@@ -49,10 +49,10 @@
       'É a última página da avaliação. Serve para pontos que não estão no checklist.',
       'Cada observação tem área, descrição (obrigatória), fotos e recomendação. Não entra na nota; sai no relatório separada por área.',
     ] },
-    { titulo: 'Assinatura do responsável', blocos: [
-      'No fim da página de observações gerais há um quadro para a pessoa responsável pelo estabelecimento assinar com o dedo, com nome e cargo. É opcional.',
-      '"Limpar assinatura" apaga para assinar de novo. Faça antes de fechar a avaliação: depois de fechada, não dá mais para mudar.',
-      'A assinatura sai no fim do relatório, ao lado do nome de quem avaliou.',
+    { titulo: 'Assinaturas', blocos: [
+      'No fim da página de observações gerais há dois quadros para assinar com o dedo:',
+      ['Quem avaliou: a sua assinatura. Sai no fim do relatório, em cima do seu nome. O botão "Usar a da minha última avaliação" copia a assinatura que você fez na avaliação anterior, para não precisar assinar toda vez.', 'Responsável pelo estabelecimento (opcional): a pessoa da loja assina e informa nome e cargo. Sai ao lado da sua.'],
+      '"Limpar assinatura" apaga para assinar de novo. Faça antes de fechar a avaliação: depois de fechada, não dá mais para mudar. Ao fechar, o app avisa se falta alguma assinatura (não impede de fechar).',
     ] },
     { titulo: 'Ver a nota antes de fechar', blocos: [
       'A nota aparece no alto durante toda a avaliação. Na tela de resultado (em Início, toque na avaliação e em "Só ver"), aparecem também a nota por seção e a prévia do relatório.',
@@ -61,6 +61,7 @@
       'Tudo é salvo sozinho a cada toque. "Salvar e sair" volta ao Início; a avaliação fica em "Em andamento".',
       'Para terminar, vá à última página e toque em "Fechar avaliação". O app mostra o que falta (por exemplo, NC sem descrição) e leva até lá.',
       'Depois de fechada, a avaliação não pode mais ser alterada.',
+      'Excluir: avaliação começada por engano ou repetida pode ser excluída enquanto está em andamento. Abra a avaliação e toque em "Excluir" (no alto, embaixo de "Salvar e sair"); o app pede confirmação. Ela some do app em todos os aparelhos. Avaliação fechada não pode ser excluída.',
     ] },
     { titulo: 'A nota', blocos: [
       'O app mostra sempre duas notas:',

@@ -24,7 +24,7 @@
   /* Última avaliação fechada da mesma unidade e do mesmo checklist, com data até a desta. */
   function visitaAnterior(v, visitas) {
     return visitas
-      .filter((x) => x.id !== v.id && x.status === 'FECHADA' && x.unidade_id === v.unidade_id && mesmoChecklist(x, v) &&
+      .filter((x) => x.id !== v.id && x.ativo !== false && x.status === 'FECHADA' && x.unidade_id === v.unidade_id && mesmoChecklist(x, v) &&
         String(x.data || '') <= String(v.data || ''))
       .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.alterado || '').localeCompare(String(a.alterado || '')))[0] || null;
   }

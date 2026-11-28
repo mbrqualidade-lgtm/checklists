@@ -21,7 +21,27 @@
     let v = await Dados.obter('visitas', id);
     if (!v && Servidor.ativo() && Dados.sessao() && Dados.sessao().token) { await Sinc.agora(); v = await Dados.obter('visitas', id); }
     if (!v) throw new Error('Avaliação não encontrada neste aparelho.');
+    if (v.ativo === false) throw new Error('Esta avaliação foi excluída.');
     return v;
+  }
+
+  /* Excluir avaliação EM ANDAMENTO (pedido do Marcelo em 27/11/2026). Não apaga a linha da planilha:
+   * marca ativo=false (coluna "ativo" = não), some do app em todos os aparelhos. Fechada não se exclui. */
+  async function excluir(v) {
+    const p = Nota.progresso(v.modelo, v.respostas);
+    const nFotos = Object.values(v.respostas || {}).concat(v.observacoes || []).reduce((a, x) => a + ((x && x.fotos) || []).length, 0);
+    const ok = await U.confirmar('Excluir esta avaliação?',
+      `${v.estabelecimento_nome} · ${v.unidade_nome} · ${U.data(v.data)}\n${p.feitos} de ${p.total} perguntas respondidas, ` +
+      `${(v.observacoes || []).length} observações, ${nFotos} fotos.\n\nEla some do app em todos os aparelhos. Use só para avaliação começada por engano ou repetida.`,
+      'Excluir', true);
+    if (!ok) return false;
+    v.ativo = false;
+    v.excluida_em = new Date().toISOString();
+    await Dados.salvar('visitas', v);
+    sessionStorage.removeItem('pag:' + v.id);
+    U.aviso('Avaliação excluída.');
+    App.ir('#/inicio');
+    return true;
   }
 
   /* Avaliação minha, aberta, mas que está em outro aparelho (celular x computador). */
@@ -47,7 +67,8 @@
       h('div', { class: 'botoes' },
         h('button', { class: 'btn secundario', onclick: () => App.ir('#/inicio') }, 'Voltar'),
         h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, 'Só ver'),
-        botao)));
+        botao),
+      h('p', { class: 'dica' }, 'Começou por engano? ', h('button', { class: 'link perigo', onclick: () => excluir(v) }, 'Excluir esta avaliação'))));
   }
 
   async function continuarAqui(id) {
@@ -103,7 +124,13 @@
           h('div', null,
             h('div', { class: 'cab-unidade' }, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
             h('div', { class: 'cab-modelo' }, `${v.modelo.nome} · ${U.data(v.data)}`)),
-          h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair')),
+          h('div', { class: 'cab-botoes' },
+            h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair'),
+            h('button', { class: 'link perigo pequeno', onclick: async () => {
+              await gravarJa();
+              transferida = true; // para de gravar daqui enquanto pergunta
+              if (!(await excluir(v))) transferida = false;
+            } }, 'Excluir'))),
         Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`),
         notaAoVivo(),
         // Fica fixo no alto junto com o progresso (pedido do Marcelo em 27/11/2026).
@@ -319,22 +346,18 @@
           const ult = document.getElementById('obs-' + (v.observacoes.length - 1));
           if (ult) ult.querySelector('textarea').focus();
         } }, '＋ Adicionar observação'),
+        blocoAssinaturaAvaliador(),
         blocoAssinatura());
     }
 
-    /* Assinatura da pessoa responsável pelo estabelecimento (opcional), feita com o dedo na tela. */
-    function blocoAssinatura() {
-      const a = () => (v.assinatura = v.assinatura || { nome: '', cargo: '', imagem: '' });
+    /* Quadro para assinar com o dedo. obter() devolve o objeto onde fica a imagem (cria se faltar). */
+    function quadroAssinatura(atual, obter) {
       const LW = 600, LH = 200; // tamanho guardado (a tela mostra esticado na largura disponível)
       const tela = h('canvas', { class: 'assinatura-tela', width: LW, height: LH, 'aria-label': 'Espaço para assinar com o dedo' });
       const ctx = tela.getContext('2d');
       const limpar = () => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, LW, LH); };
-      limpar();
-      if (v.assinatura && v.assinatura.imagem) {
-        const img = new Image();
-        img.onload = () => ctx.drawImage(img, 0, 0, LW, LH);
-        img.src = v.assinatura.imagem;
-      }
+      const carregar = (src) => { limpar(); if (!src) return; const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, LW, LH); img.src = src; };
+      carregar(atual && atual.imagem);
       let ultimo = null, riscou = false;
       const ponto = (e) => { const r = tela.getBoundingClientRect(); return [(e.clientX - r.left) * LW / r.width, (e.clientY - r.top) * LH / r.height]; };
       tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); ultimo = ponto(e); e.preventDefault(); });
@@ -348,22 +371,53 @@
       const soltar = () => {
         if (!ultimo) return;
         ultimo = null;
-        if (riscou) { a().imagem = tela.toDataURL('image/png'); a().data = new Date().toISOString(); gravar(); }
+        if (riscou) { obter().imagem = tela.toDataURL('image/png'); obter().data = new Date().toISOString(); gravar(); }
       };
       tela.addEventListener('pointerup', soltar);
       tela.addEventListener('pointercancel', soltar);
+      const botaoLimpar = h('button', { class: 'btn secundario pequeno', type: 'button', onclick: () => {
+        limpar(); riscou = false;
+        obter().imagem = ''; gravar();
+      } }, 'Limpar assinatura');
+      return { tela, carregar, botaoLimpar };
+    }
+
+    /* Assinatura de quem aplicou o checklist (pedido do Marcelo em 27/11/2026), igual à do responsável. */
+    function blocoAssinaturaAvaliador() {
+      const obter = () => (v.assinatura_avaliador = v.assinatura_avaliador || { imagem: '' });
+      const q = quadroAssinatura(v.assinatura_avaliador, obter);
+      // Para não assinar toda vez: copia a assinatura da última avaliação deste usuário que tenha uma.
+      const botaoUltima = h('button', { class: 'btn secundario pequeno', type: 'button', hidden: true }, 'Usar a da minha última avaliação');
+      Dados.listar('visitas').then((lista) => {
+        const ultima = lista.filter((x) => x.id !== v.id && x.usuario === v.usuario && x.assinatura_avaliador && x.assinatura_avaliador.imagem)
+          .sort((a, b) => String(b.assinatura_avaliador.data || '').localeCompare(String(a.assinatura_avaliador.data || '')))[0];
+        if (!ultima) return;
+        botaoUltima.hidden = false;
+        botaoUltima.onclick = () => {
+          obter().imagem = ultima.assinatura_avaliador.imagem; obter().data = new Date().toISOString();
+          q.carregar(obter().imagem); gravar();
+        };
+      });
+      return h('section', { class: 'cartao assinatura' },
+        h('h3', null, `Assinatura de quem avaliou (${v.usuario_nome || v.usuario})`),
+        h('p', { class: 'dica' }, 'Assine com o dedo no quadro abaixo. Sai no fim do relatório, em cima do seu nome.'),
+        q.tela,
+        h('div', { class: 'botoes' }, botaoUltima, q.botaoLimpar));
+    }
+
+    /* Assinatura da pessoa responsável pelo estabelecimento (opcional), feita com o dedo na tela. */
+    function blocoAssinatura() {
+      const a = () => (v.assinatura = v.assinatura || { nome: '', cargo: '', imagem: '' });
+      const q = quadroAssinatura(v.assinatura, a);
       const x = v.assinatura || {};
       return h('section', { class: 'cartao assinatura' },
         h('h3', null, 'Assinatura do responsável pelo estabelecimento (opcional)'),
-        h('p', { class: 'dica' }, 'A pessoa responsável assina com o dedo no quadro abaixo. Sai no fim do relatório, ao lado do nome de quem avaliou.'),
+        h('p', { class: 'dica' }, 'A pessoa responsável assina com o dedo no quadro abaixo. Sai no fim do relatório, ao lado de quem avaliou.'),
         h('div', { class: 'linha2' },
           Telas.campo('Nome', h('input', { value: x.nome || '', autocomplete: 'off', oninput: (e) => { a().nome = e.target.value; gravar(); } })),
           Telas.campo('Cargo (opcional)', h('input', { value: x.cargo || '', autocomplete: 'off', oninput: (e) => { a().cargo = e.target.value; gravar(); } }))),
-        tela,
-        h('div', { class: 'botoes' }, h('button', { class: 'btn secundario pequeno', type: 'button', onclick: () => {
-          limpar(); riscou = false;
-          if (v.assinatura) { v.assinatura.imagem = ''; gravar(); }
-        } }, 'Limpar assinatura')));
+        q.tela,
+        h('div', { class: 'botoes' }, q.botaoLimpar));
     }
 
     function cartaoObs(o, k) {
@@ -424,6 +478,7 @@
         `${t.c} conformes, ${t.nc} não conformes, ${t.na} não aplicáveis` +
         (t.nav ? `, ${t.nav} não avaliados` : '') + '.' +
         (Historico.semMarcacao(v).length ? ` ${Historico.semMarcacao(v).length} pontos da visita anterior sem marcação vão ficar como "não verificada" (voltam na próxima visita).` : '') +
+        (v.assinatura_avaliador && v.assinatura_avaliador.imagem ? '' : ' Falta a sua assinatura (fim da página de observações gerais).') +
         (v.assinatura && v.assinatura.imagem ? '' : ' Sem assinatura do responsável pelo estabelecimento (fica no fim da página de observações gerais).') +
         ' Depois de fechada, a avaliação não pode mais ser editada.';
       if (!(await U.confirmar('Fechar a avaliação?', texto, 'Fechar avaliação'))) return;
@@ -441,6 +496,13 @@
       if (!document.body.contains(raiz)) { window.removeEventListener('checklists:recebido', aoReceber); return; }
       const { tabela, reg } = e.detail;
       if (tabela !== 'visitas' || reg.id !== v.id) return;
+      if (reg.ativo === false) {
+        window.removeEventListener('checklists:recebido', aoReceber);
+        transferida = true;
+        U.aviso('Esta avaliação foi excluída em outro aparelho.', 'erro');
+        App.ir('#/inicio');
+        return;
+      }
       if (reg.aparelho !== Dados.aparelho() || reg.status !== 'ABERTA') {
         window.removeEventListener('checklists:recebido', aoReceber);
         transferida = true;
@@ -454,6 +516,7 @@
         if (x && x.r && !(v.respostas[n] && v.respostas[n].r)) { v.respostas[n] = x; mudou = true; }
       }
       if (reg.assinatura && reg.assinatura.imagem && !(v.assinatura && v.assinatura.imagem)) { v.assinatura = reg.assinatura; mudou = true; }
+      if (reg.assinatura_avaliador && reg.assinatura_avaliador.imagem && !(v.assinatura_avaliador && v.assinatura_avaliador.imagem)) { v.assinatura_avaliador = reg.assinatura_avaliador; mudou = true; }
       if (reg.anteriores && !v.anteriores) { v.anteriores = reg.anteriores; mudou = true; }
       const ids = new Set(v.observacoes.map((o) => o.id));
       for (const o of reg.observacoes || []) if (o.id && !ids.has(o.id)) { v.observacoes.push(o); mudou = true; }
