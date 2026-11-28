@@ -105,3 +105,11 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
   .rel-pag:last-child { break-after: auto; page-break-after: auto; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Reincidência e acompanhamento da visita anterior */
+.rel-reinc { display: inline-block; font-size: 10.5px; font-weight: bold; letter-spacing: .6px; color: #fff; background: #c0392b; border-radius: 4px; padding: 2px 7px; margin-top: 4px; }
+.rel-ant { display: grid; grid-template-columns: 150px 1fr; gap: 10px; font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid #e2e0da; }
+.rel-ant-sit { font-weight: bold; }
+.rel-ant.s-persiste .rel-ant-sit { color: #c0392b; }
+.rel-ant.s-resolvida .rel-ant-sit { color: #2e7d4f; }
+.rel-ant.s-nao_verificada .rel-ant-sit { color: #6b6b70; }

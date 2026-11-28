@@ -172,6 +172,7 @@
     /* Um ponto vira várias peças (texto + fileiras de fotos) para a página poder quebrar entre elas. */
     function pecasDoPonto(x, numero) {
       const linhas = [];
+      if (x.reincidente) linhas.push(h('div', { class: 'rel-reinc' }, Historico.textoReincidente(x.reincidente)));
       if (x.tipo === 'nc') {
         const peso = Nota.temPeso(v.modelo) && ROTULO_PESO[x.item.peso] ? ` · ${ROTULO_PESO[x.item.peso]}` : '';
         linhas.push(h('div', { class: 'rel-ref' }, `Pergunta ${x.item.n} · ${x.secao.nome}${peso}`),
@@ -232,8 +233,44 @@
       return numero;
     }
 
+    /* Pontos da visita anterior: situação de cada um (persiste aponta para o número do ponto neste relatório). */
+    function numeracao() {
+      const mapa = new Map();
+      let k = 0;
+      for (const g of porArea(v, ncs)) for (const x of g.itens) mapa.set('nc:' + x.item.n, ++k);
+      for (const g of porArea(v, obs)) for (const x of g.itens) mapa.set('obs:' + x.id, ++k);
+      return mapa;
+    }
+    function secaoAnteriores() {
+      const lista = Historico.pontos(v);
+      if (!lista.length) return;
+      const nums = numeracao();
+      const cont = (s) => lista.filter((p) => (p.situacao || 'nao_verificada') === s).length;
+      const tit = [h('h2', { class: 'rel-t' }, 'Acompanhamento da visita anterior'),
+        h('p', { class: 'rel-nota-rodape' }, `Pontos da avaliação de ${U.data(v.anteriores.data)}: ` +
+          [[cont('resolvida'), 'resolvido', 'resolvidos'], [cont('persiste'), 'persiste', 'persistem'], [cont('nao_verificada'), 'não verificado', 'não verificados']]
+            .filter(([n]) => n).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`).join(', ') + '.')];
+      const ordem = { persiste: 0, nao_verificada: 1, resolvida: 2 };
+      [...lista].sort((a, b) => ordem[a.situacao || 'nao_verificada'] - ordem[b.situacao || 'nao_verificada']).forEach((p, i) => {
+        const sit = p.situacao || 'nao_verificada';
+        let ref = '';
+        if (sit === 'persiste') {
+          const o = p.tipo === 'obs' ? obs.find((x) => x.reincidente && x.reincidente.chave === p.chave) : null;
+          const n = p.tipo === 'nc' ? nums.get('nc:' + p.n) : o ? nums.get('obs:' + o.id) : null;
+          if (n) ref = ` (ver nº ${String(n).padStart(2, '0')})`;
+        }
+        const linha = h('div', { class: 'rel-ant s-' + sit },
+          h('div', { class: 'rel-ant-sit' }, Historico.NOME_SITUACAO[sit] + ref),
+          h('div', null,
+            h('div', { class: 'rel-ref' }, `${p.tipo === 'nc' ? 'Pergunta ' + p.n + ' · ' + p.secao : 'Observação geral'}${p.area ? ' · ' + p.area : ''}`),
+            h('div', null, p.descricao)));
+        if (i === 0) add(...tit, linha); else add(linha);
+      });
+    }
+
     novaPagina();
     add(tabelaSecoes());
+    secaoAnteriores();
     let n = secaoPontos('Não conformidades', ncs, 'Nenhuma não conformidade.', 0);
     secaoPontos('Observações gerais', obs, 'Nenhuma observação geral.', n);
     // Itens não avaliados NÃO saem no relatório (pedido do Marcelo em 27/11/2026); continuam na tela de resultado.

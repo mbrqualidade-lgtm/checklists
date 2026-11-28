@@ -28,6 +28,15 @@
       'Ao marcar NC, aparecem: descrição (obrigatória), área/local onde foi visto, fotos, ação corretiva e plano de ação (estes últimos opcionais).',
       'A área serve para o relatório agrupar os problemas por local da loja.',
     ] },
+    { titulo: 'Pontos da visita anterior (reincidência)', blocos: [
+      'Ao começar uma avaliação, as não conformidades e as observações gerais da última avaliação fechada da mesma unidade (mesmo checklist) aparecem numa página "Visita anterior", antes da seção 1. A NC da visita anterior aparece também dentro da própria pergunta.',
+      'Para cada ponto, marque:',
+      ['Persiste: o problema continua. A pergunta já vira Não conforme nesta avaliação, com a descrição e a área da visita anterior (mude o texto se algo mudou); a observação é copiada para as observações gerais. Sai no relatório marcado como REINCIDENTE.', 'Resolvida: o problema foi corrigido.', 'Não verificada: não deu para conferir. O ponto volta de novo na próxima visita.'],
+      'Tocar de novo na mesma situação desmarca. O que ficar sem marcação vira "Não verificada" ao fechar.',
+      'Se a pergunta for respondida como Conforme depois de marcar "Persiste", o ponto passa sozinho para "Resolvida".',
+      'No relatório entra a parte "Acompanhamento da visita anterior", com a situação de cada ponto; o que persiste aponta para o número do ponto no relatório.',
+      'Observações positivas (ex.: "equipe atenciosa") também voltam: marque Resolvida ou Não verificada.',
+    ] },
     { titulo: 'Fotos', blocos: [
       'Na não conformidade e na observação geral: "📷 Câmera" abre a câmera para tirar a foto na hora; "🖼 Galeria" escolhe fotos já tiradas (várias de uma vez). Pode pôr quantas fotos quiser.',
       'O app reduz a foto antes de guardar, para não pesar no celular nem demorar para enviar.',
@@ -60,7 +69,7 @@
     ] },
     { titulo: 'Relatório em PDF', blocos: [
       'Na tela de resultado da avaliação, toque em "Relatório em PDF" (com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia).',
-      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
+      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
       'Toque em "Baixar PDF": o app monta o arquivo (leva alguns segundos; o andamento aparece ao lado) e ele vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
       'No celular aparece também "Compartilhar": manda o PDF direto para o Google Drive, WhatsApp, e-mail etc.',
       'Os botões só liberam depois que todas as fotos carregaram. Foto tirada em outro aparelho e ainda não enviada aparece como "não disponível".',

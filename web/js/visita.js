@@ -76,10 +76,14 @@
     const uni = v.unidade_id ? await Dados.obter('unidades', v.unidade_id) : null;
     const novas = ((uni && uni.areas) || []).filter((a) => !(v.areas || []).includes(a));
     if (novas.length) { v.areas = [...(v.areas || []), ...novas]; await Dados.salvar('visitas', v); }
+    // Pontos (NC e observações) da última avaliação fechada desta unidade voltam para conferir.
+    if (await Historico.preparar(v)) await Dados.salvar('visitas', v);
 
     const nSecoes = v.modelo.secoes.length;      // última página = observações gerais
     const chavePag = 'pag:' + v.id;
-    let pag = Math.min(Number(pagParam ?? sessionStorage.getItem(chavePag) ?? 0) || 0, nSecoes);
+    const minPag = Historico.pontos(v).length ? -1 : 0; // página -1 = pontos da visita anterior
+    const nada = !Object.keys(v.respostas || {}).length;
+    let pag = Math.max(minPag, Math.min(Number(pagParam ?? sessionStorage.getItem(chavePag) ?? (nada ? minPag : 0)) || 0, nSecoes));
     let pendentes = [];
 
     let transferida = false; // passou para outro aparelho (ou foi fechada lá): para de gravar daqui
@@ -103,7 +107,7 @@
         Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`),
         notaAoVivo(),
         // Fica fixo no alto junto com o progresso (pedido do Marcelo em 27/11/2026).
-        pag < nSecoes ? h('div', { class: 'botoes-secao' },
+        pag >= 0 && pag < nSecoes ? h('div', { class: 'botoes-secao' },
           h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('C') }, 'Restantes: Conforme'),
           h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('NA') },
             h('span', { class: 'longo' }, 'Restantes: Não aplicável'), h('span', { class: 'curto' }, 'Restantes: N/A'))) : '');
@@ -126,11 +130,13 @@
     }
 
     function desenharRodape() {
+      const ant = Historico.pontos(v);
       const sel = h('select', { class: 'sel-secao', 'aria-label': 'Ir para a seção', onchange: (e) => irPara(Number(e.target.value)) },
+        ant.length ? h('option', { value: -1, selected: pag === -1 }, `Visita anterior (${ant.filter((p) => p.situacao).length}/${ant.length})`) : null,
         v.modelo.secoes.map((s, i) => h('option', { value: i, selected: i === pag }, `${s.n}. ${s.nome} (${contagemSecao(s)})`)),
         h('option', { value: nSecoes, selected: pag === nSecoes }, `Observações gerais (${v.observacoes.length})`));
       rodape.replaceChildren(
-        h('button', { class: 'btn secundario', disabled: pag === 0, onclick: () => irPara(pag - 1) }, '◀ Anterior'),
+        h('button', { class: 'btn secundario', disabled: pag === minPag, onclick: () => irPara(pag - 1) }, '◀ Anterior'),
         sel,
         pag < nSecoes
           ? h('button', { class: 'btn primario', onclick: () => irPara(pag + 1) }, 'Próxima ▶')
@@ -138,7 +144,7 @@
     }
 
     function irPara(i) {
-      pag = Math.max(0, Math.min(nSecoes, i));
+      pag = Math.max(minPag, Math.min(nSecoes, i));
       sessionStorage.setItem(chavePag, pag);
       desenharCabecalho();
       desenharCorpo();
@@ -171,13 +177,42 @@
 
     function desenharCorpo() {
       if (pag === nSecoes) { corpo.replaceChildren(caixaPendencias() || '', paginaObservacoes()); return; }
+      if (pag === -1) { corpo.replaceChildren(paginaAnteriores()); return; }
       const sec = v.modelo.secoes[pag];
       corpo.replaceChildren(
         caixaPendencias() || '',
         h('h2', { class: 'titulo-secao' }, h('span', { class: 'num-secao' }, sec.n), sec.nome,
           h('small', null, `Seção ${pag + 1} de ${nSecoes}`)),
         pag === 0 && v.modelo.orientacao ? h('p', { class: 'dica' }, v.modelo.orientacao) : '',
+        pag === 0 && minPag === -1 && Historico.semMarcacao(v).length ? h('p', { class: 'dica' },
+          `Há ${Historico.semMarcacao(v).length} pontos da visita anterior sem marcação. `,
+          h('button', { class: 'link', onclick: () => irPara(-1) }, 'Ver pontos da visita anterior')) : '',
         ...sec.itens.map((it) => cartaoItem(it)));
+    }
+
+    /* ----- pontos da visita anterior (persiste / resolvida / não verificada) ----- */
+    async function aoMarcarAnterior() {
+      await gravarJa();
+      if (pendentes.length) pendentes = Nota.pendenciasParaFechar(v.modelo, v.respostas, v.observacoes);
+      const y = window.scrollY;
+      desenharCabecalho(); desenharCorpo(); desenharRodape();
+      window.scrollTo(0, y);
+    }
+
+    function paginaAnteriores() {
+      const ant = v.anteriores;
+      const lista = Historico.pontos(v);
+      const ordem = [...(v.areas || [])];
+      for (const p of lista) if (p.area && !ordem.includes(p.area)) ordem.push(p.area);
+      if (lista.some((p) => !p.area)) ordem.push('');
+      return h('div', null,
+        h('h2', { class: 'titulo-secao' }, h('span', { class: 'num-secao' }, '↺'), 'Visita anterior',
+          h('small', null, `Pontos da avaliação de ${U.data(ant.data)}`)),
+        h('p', { class: 'dica' }, 'Para cada ponto, marque se persiste, se foi resolvido ou se não deu para verificar. "Persiste" já registra o ponto nesta avaliação como REINCIDENTE (a pergunta vira Não conforme, ou a observação é copiada). O que ficar sem marcação vira "não verificada" ao fechar e volta na próxima visita.'),
+        ...ordem.filter((a) => lista.some((p) => (p.area || '') === a)).map((a) => h('div', { class: 'grupo-area' },
+          h('h3', null, a || 'Sem área indicada'),
+          lista.filter((p) => (p.area || '') === a).map((p) => Historico.cartao(v, p, aoMarcarAnterior, false)))),
+        h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => irPara(0) }, 'Começar o checklist ▶')));
     }
 
     async function marcarRestantes(r) {
@@ -214,6 +249,7 @@
             class: `resp resp-${b.r}${x.r === b.r ? ' marcada' : ''}`, role: 'radio', 'aria-checked': String(x.r === b.r), title: b.rotulo,
             onclick: () => responder(it, b.r),
           }, h('span', { class: 'resp-longo' }, b.rotulo), h('span', { class: 'resp-curto' }, b.curto)))),
+        ...Historico.pontos(v).filter((p) => p.tipo === 'nc' && p.n === it.n).map((p) => Historico.cartao(v, p, aoMarcarAnterior, true)),
         x.r === 'NC' ? blocoNC(it, x) : null,
         h('div', { class: 'item-acoes' },
           it.ajuda ? h('button', { class: 'link', onclick: () => { ajuda.hidden = !ajuda.hidden; } }, '? Ajuda') : null,
@@ -231,6 +267,7 @@
           Telas.campo('Responsável', h('input', { value: (plano && plano.responsavel) || '', oninput: (e) => { r().plano = { ...(r().plano || {}), responsavel: e.target.value }; gravar(); } }))));
       const areas = v.areas || [];
       return h('div', { class: 'bloco-nc' },
+        x.reincidente ? h('div', { class: 'etiqueta reinc' }, Historico.textoReincidente(x.reincidente)) : null,
         h('label', { class: 'campo' },
           h('span', null, 'Descrição da não conformidade', h('span', { class: 'obrig' }, ' *')),
           h('textarea', { rows: 3, placeholder: 'O que foi visto e onde. Ex.: pia de mãos sem papel toalha na área de manipulação.',
@@ -255,11 +292,14 @@
       x.r = x.r === resp ? undefined : resp; // tocar de novo na mesma resposta desmarca
       if (!x.r) delete x.r;
       v.respostas[it.n] = x;
+      const msg = Historico.aoResponder(v, it.n);
+      if (msg) U.aviso(msg);
       await gravarJa();
       if (pendentes.length) pendentes = Nota.pendenciasParaFechar(v.modelo, v.respostas, v.observacoes);
       const antigo = document.getElementById(idItem(it.n));
       const novo = cartaoItem(it);
       antigo.replaceWith(novo);
+      if (msg) desenharCorpo();
       if (x.r === 'NC') { const t = novo.querySelector('.bloco-nc textarea'); if (t && !t.value) t.focus(); }
       desenharCabecalho();
       desenharRodape();
@@ -335,7 +375,8 @@
           Telas.campo('Prazo', h('input', { type: 'date', value: (plano && plano.prazo) || '', onchange: (e) => { o.plano = { ...(o.plano || {}), prazo: e.target.value }; gravar(); } })),
           Telas.campo('Responsável', h('input', { value: (plano && plano.responsavel) || '', oninput: (e) => { o.plano = { ...(o.plano || {}), responsavel: e.target.value }; gravar(); } }))));
       return h('div', { class: 'cartao obs' + (pend ? ' pendente' : ''), id: 'obs-' + k },
-        h('div', { class: 'obs-cab' }, h('strong', null, `Observação ${k + 1}`),
+        h('div', { class: 'obs-cab' }, h('strong', null, `Observação ${k + 1}`,
+          o.reincidente ? h('span', { class: 'etiqueta reinc' }, Historico.textoReincidente(o.reincidente)) : null),
           h('button', { class: 'link perigo', onclick: async () => {
             if (!(await U.confirmar('Remover esta observação?', o.descricao ? `"${o.descricao.slice(0, 80)}"` : null, 'Remover', true))) return;
             v.observacoes.splice(k, 1);
@@ -382,9 +423,11 @@
       const texto = (ambas.temPeso ? `Nota com peso ${descr(t)}; sem peso ${descr(ambas.sem.total)}. ` : `Nota ${descr(t)}. `) +
         `${t.c} conformes, ${t.nc} não conformes, ${t.na} não aplicáveis` +
         (t.nav ? `, ${t.nav} não avaliados` : '') + '.' +
+        (Historico.semMarcacao(v).length ? ` ${Historico.semMarcacao(v).length} pontos da visita anterior sem marcação vão ficar como "não verificada" (voltam na próxima visita).` : '') +
         (v.assinatura && v.assinatura.imagem ? '' : ' Sem assinatura do responsável pelo estabelecimento (fica no fim da página de observações gerais).') +
         ' Depois de fechada, a avaliação não pode mais ser editada.';
       if (!(await U.confirmar('Fechar a avaliação?', texto, 'Fechar avaliação'))) return;
+      Historico.fecharPendentes(v);
       v.resultado = res;
       v.resultado_sem = ambas.sem;
       v.status = 'FECHADA';
@@ -411,6 +454,7 @@
         if (x && x.r && !(v.respostas[n] && v.respostas[n].r)) { v.respostas[n] = x; mudou = true; }
       }
       if (reg.assinatura && reg.assinatura.imagem && !(v.assinatura && v.assinatura.imagem)) { v.assinatura = reg.assinatura; mudou = true; }
+      if (reg.anteriores && !v.anteriores) { v.anteriores = reg.anteriores; mudou = true; }
       const ids = new Set(v.observacoes.map((o) => o.id));
       for (const o of reg.observacoes || []) if (o.id && !ids.has(o.id)) { v.observacoes.push(o); mudou = true; }
       if (mudou && !document.activeElement.matches('textarea, input')) { desenharCabecalho(); desenharCorpo(); desenharRodape(); }
@@ -460,6 +504,7 @@
             numero++;
             return h('li', { value: numero },
               x.tipo === 'nc' ? h('span', { class: 'ref' }, `Pergunta ${x.item.n} · ${x.secao.nome}`) : null,
+              x.reincidente ? h('span', { class: 'etiqueta reinc' }, Historico.textoReincidente(x.reincidente)) : null,
               h('p', null, x.descricao),
               (x.fotos || []).length ? h('div', { class: 'fotos' }, x.fotos.map((id) => Fotos.miniatura(id, null))) : null,
               x.tipo === 'nc' ? h('small', { class: 'pergunta' }, x.item.texto) : null,
@@ -494,6 +539,11 @@
           v.modelo.trava ? ` Com item grave não conforme, a classificação fica no máximo em ${v.modelo.trava.classificacao_maxima} (a nota em % não muda).` : '')),
       blocoPorArea(ncs, 'Não conformidades por área', 'Nenhuma não conformidade.'),
       blocoPorArea(obs, 'Observações gerais por área', 'Nenhuma observação geral.'),
+      Historico.pontos(v).length ? h('section', { class: 'cartao' },
+        h('h2', null, `Pontos da visita anterior (${U.data(v.anteriores.data)})`),
+        h('ul', { class: 'lista-anteriores' }, Historico.pontos(v).map((p) => h('li', { class: 's-' + (p.situacao || 'nenhuma') },
+          h('strong', null, Historico.NOME_SITUACAO[p.situacao || ''] + ': '),
+          `${p.tipo === 'nc' ? 'Pergunta ' + p.n : 'Observação'}${p.area ? ' · ' + p.area : ''} — ${p.descricao}`)))) : null,
       naoAvaliados.length ? h('section', { class: 'cartao' },
         h('h2', null, `Itens não avaliados (${naoAvaliados.length})`),
         h('ul', { class: 'nao-avaliados' }, naoAvaliados.map((it) => h('li', null, `${it.n} — ${it.texto}`)))) : null,
