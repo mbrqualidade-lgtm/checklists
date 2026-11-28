@@ -23,10 +23,12 @@
       'No alto ficam os botões "Restantes: Conforme" e "Restantes: Não aplicável": marcam de uma vez as perguntas ainda sem resposta da seção. As já respondidas não mudam.',
       '"✎ Comentário" guarda uma anotação na pergunta. "? Ajuda" (quando aparece) explica a pergunta.',
       'Cada problema entra em uma pergunta só: a do local onde foi visto.',
+      'QR code da unidade: se a loja tiver o QR do app colado, aponte a câmera do celular para ele. O app abre a "Nova avaliação" já com o estabelecimento e a unidade escolhidos; confira o checklist e a data e toque em Começar. Se você não tiver entrado no app, ele pede o usuário e a senha antes e depois segue para a avaliação.',
     ] },
     { titulo: 'Não conformidade', blocos: [
       'Ao marcar NC, aparecem: descrição (obrigatória), área/local onde foi visto, fotos, ação corretiva e plano de ação (estes últimos opcionais).',
       'A área serve para o relatório agrupar os problemas por local da loja.',
+      'Frases prontas: embaixo da descrição aparecem as descrições já usadas nesta mesma pergunta em outras avaliações (as mais usadas primeiro, até 5). Toque numa para usar e depois ajuste o texto ao que viu hoje. Se a descrição já tiver texto, a frase entra numa linha nova. Elas aparecem a partir da segunda vez que a pergunta for não conforme.',
       'Plano de ação: marque "Abrir plano de ação" e informe o prazo e o responsável. Na próxima visita, o ponto volta com o prazo; se ele já passou, aparece "prazo vencido" (na página Visita anterior e no relatório). Em Evolução dá para ver os prazos da última visita a qualquer momento.',
     ] },
     { titulo: 'Pontos da visita anterior (reincidência)', blocos: [
@@ -88,6 +90,7 @@
       'Tocando numa unidade aparecem:',
       ['Nota de cada visita, com barra colorida pela classificação (toque numa visita para abrir).', 'Nota por seção nas últimas 5 visitas, para ver onde melhorou ou piorou.', 'Problemas que mais se repetem: perguntas que foram não conformes em mais de uma visita, e em quantas.', 'Planos de ação da última visita, com o prazo: vencido há X dias, vence hoje, faltam X dias ou sem prazo.'],
       'Serve também para mostrar ao cliente a evolução da loja.',
+      'Relatório de evolução (PDF para o cliente): na tela da unidade, toque em "Relatório de evolução (PDF para o cliente)". O PDF tem capa com o logo, a nota da última visita e quanto subiu ou caiu, a nota de cada visita com barra, a nota por seção nas últimas 5 visitas, os problemas que mais se repetem e os planos de ação da última visita com a situação dos prazos no dia em que o PDF foi feito. "Salvar PDF" e "Enviar" funcionam como no relatório da avaliação.',
     ] },
     { titulo: 'Internet e sincronização', blocos: [
       'O app funciona sem internet. Tudo fica guardado no aparelho e é enviado quando a internet volta.',
@@ -108,6 +111,7 @@
       'Logo: em Editar estabelecimento, "Escolher logo". O app corta as sobras em volta, reduz a imagem e guarda junto com o cadastro; o logo sai na capa e no alto de cada página do relatório.',
       'Área nova (ex.: mais um depósito): Cadastros > Unidades e áreas > Editar a unidade > acrescente uma linha em Áreas e salve. Ela aparece também nas avaliações que já estão abertas.',
       'Unidades e áreas: cadastre o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
+      'QR code da unidade: em Cadastros > Unidades e áreas, toque em "QR code" ao lado da unidade e em "Baixar imagem para imprimir". A imagem (nome do estabelecimento, unidade e o QR) vai para Downloads; imprima e cole na loja. O QR não muda com o tempo: só precisa de um novo se a unidade for apagada e cadastrada outra vez. Quem ler o QR continua precisando de usuário e senha do app.',
       'Checklists: em Cadastros > Checklists, "Editar" abre o checklist para mudar o nome, a orientação do início, a trava em Médio, as seções e as perguntas (texto, peso, ajuda, obrigatória). Use ▲ ▼ para mudar a ordem, "Seção" para passar a pergunta para outra seção, "＋ Pergunta nesta seção" e "＋ Seção" para acrescentar, e "Remover" para tirar. Toque em "Salvar checklist" no fim.',
       'Os números das perguntas são refeitos pela ordem ao salvar. A reincidência e a Evolução continuam reconhecendo a mesma pergunta, mesmo que o número mude. Se um texto de ajuda cita o número de outra pergunta (ex.: "vai no 4.03"), confira depois de mudar a ordem.',
       'Se sair do editor sem salvar, as mudanças ficam guardadas naquele aparelho: ao abrir de novo, você continua de onde parou (ou toca em "Descartar e voltar ao que está salvo").',

@@ -115,3 +115,28 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 .rel-ant.s-nao_verificada .rel-ant-sit { color: #6b6b70; }
 .rel-prazo { font-size: 11px; color: #6b6b70; margin-top: 2px; }
 .rel-prazo.vencido { color: #c0392b; font-weight: bold; }
+
+/* Relatório de evolução (web/js/evolucao.js, rota #/evolucao-pdf) */
+.ev-resumo { font-size: 15px; line-height: 1.7; color: #1f1f21; }
+.ev-var.sobe { color: #2e7d4f; }
+.ev-var.desce { color: #c0392b; }
+.ev-var.igual { color: #6b6b70; }
+.ev-linha { display: grid; grid-template-columns: 150px 88px 1fr 88px 40px 96px; gap: 10px; align-items: center;
+  font-size: 12.5px; padding: 6px 0; border-bottom: 1px solid var(--linha); }
+.ev-linha.sem-peso { grid-template-columns: 150px 88px 1fr 40px 96px; }
+.ev-linha > span:nth-last-child(-n+2) { text-align: center; }
+.ev-linha small { display: block; font-size: 10.5px; color: var(--suave); font-weight: normal; }
+.ev-cab { background: var(--grafite); color: #fff; font-size: 12px; font-weight: bold; padding: 6px 7px; border-bottom: 0; }
+.ev-nota { font-weight: bold; font-size: 14px; border-radius: 5px; padding: 3px 6px; text-align: center; }
+.ev-nota small { color: inherit; opacity: .85; }
+.ev-trilho { height: 12px; background: #eceae4; border-radius: 6px; overflow: hidden; display: block; }
+.ev-preench { display: block; height: 100%; border-radius: 6px; }
+.ev-preench.critico { background: #c0392b; }
+.ev-preench.baixo { background: #e67e22; }
+.ev-preench.medio { background: #c9a13b; }
+.ev-preench.alto { background: #2e7d4f; }
+.ev-preench.neutro { background: #b8b6b0; }
+.ev-secoes th:not(:first-child), .ev-secoes td:not(:first-child) { width: 78px; }
+.ev-plano .rel-ant-sit { color: #6b6b70; }
+.ev-plano.vencido .rel-ant-sit { color: #c0392b; }
+.ev-plano.perto .rel-ant-sit { color: #a7832a; }

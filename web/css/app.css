@@ -329,3 +329,18 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .ed-item-opcoes select { width: auto; max-width: 14rem; }
 .rodape-editor { position: sticky; bottom: 0; background: var(--fundo); border-top: 1px solid var(--linha); padding: .6rem 0; display: flex; gap: .5rem; justify-content: flex-end; align-items: center; flex-wrap: wrap; z-index: 5; }
 .rodape-editor .dica { margin-right: auto; }
+
+/* Frases prontas na não conformidade (visita.js, frasesUsadas) */
+.frases { display: flex; flex-wrap: wrap; gap: .35rem; margin: -.2rem 0 .7rem; }
+.frases small { flex-basis: 100%; color: var(--suave); font-size: .8rem; }
+.frase { max-width: 100%; text-align: left; line-height: 1.3; white-space: normal;
+  background: var(--ouro-claro); color: var(--grafite); border: 1px solid #e5d38f; border-radius: 12px;
+  padding: .35rem .75rem; font-size: .85rem; cursor: pointer; font-family: inherit; }
+.frase-tx { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } /* até 2 linhas */
+.frase:hover, .frase:focus-visible { border-color: var(--ouro); }
+
+/* QR code da unidade (cadastros.js) */
+.acoes-cad { display: flex; gap: .3rem; flex-wrap: wrap; justify-content: flex-end; white-space: nowrap; }
+.qr-caixa { display: flex; justify-content: center; margin: .5rem 0; }
+.qr-previa { width: min(260px, 70vw); height: auto; image-rendering: pixelated; border: 1px solid var(--linha); }
+.aviso-qr { background: var(--ouro-claro); border-left: 4px solid var(--ouro); padding: .5rem .7rem; border-radius: 6px; margin-bottom: .8rem; font-size: .92rem; }

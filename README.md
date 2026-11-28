@@ -16,7 +16,8 @@ Plataforma leve de checklists de boas práticas: preenchimento por toques no cel
 | `servidor/PASSO_A_PASSO.md` | Como criar a planilha e publicar o script |
 | `web/js/telas.js`, `visita.js`, `cadastros.js` | Telas |
 | `web/js/editor-modelo.js` | Editor de checklist (seções, perguntas, pesos, ordem); identidade fixa de cada pergunta |
-| `web/js/evolucao.js` | Evolução da unidade (notas por visita, por seção, problemas repetidos, planos de ação) |
+| `web/js/evolucao.js` | Evolução da unidade (notas por visita, por seção, problemas repetidos, planos de ação) e o relatório de evolução em PDF |
+| `web/js/qrcode.js` | Gerador de QR code (QR da unidade, em Cadastros) |
 | `web/js/copia.js` | Cópia de segurança (.json completo e planilhas .csv) |
 | `web/js/historico.js` | Pontos da visita anterior (persiste / resolvida / não verificada) e reincidência |
 | `web/js/relatorio.js`, `web/css/relatorio.css`, `web/js/pdf.js` | Relatório em páginas A4; o próprio app monta o PDF (cada página vira imagem) |
@@ -37,7 +38,6 @@ Abrir `http://localhost:8090/web/`. No primeiro acesso, criar o administrador; e
 
 ## Ideias não feitas (só se o Marcelo pedir)
 
-- Anexos.
-- Sugestões de frases, painel por loja.
-- QR code da unidade.
+- Painel por loja.
+- Dispensado em 28/11/2026: anexos (PDF ou documento junto da avaliação).
 - Dispensados em 27/11/2026: ajuda por pergunta, envio automático por e-mail pelo servidor, logo/assinatura do Marcelo no relatório.

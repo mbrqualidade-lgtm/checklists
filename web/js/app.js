@@ -21,7 +21,11 @@
     let rota = rotas[nome];
     const s = Dados.sessao();
     if (!rota) { nome = 'inicio'; rota = rotas.inicio; }
-    if (!rota.publica && !s) { nome = 'login'; rota = rotas.login; }
+    if (!rota.publica && !s) {
+      // Guarda para onde ia (ex.: QR code da unidade), para seguir depois do login.
+      if (nome !== 'inicio' && location.hash) sessionStorage.setItem('destino', location.hash);
+      nome = 'login'; rota = rotas.login;
+    }
     if (rota.admin && !Dados.ehAdmin()) { nome = 'inicio'; rota = rotas.inicio; }
     document.body.dataset.tela = nome;
     topo(s && nome !== 'login');

@@ -41,7 +41,10 @@
           await Dados.primeiroAdmin({ nome: campos.nome.value, login: campos.login.value, senha: campos.senha.value }, campos.codigo.value);
         }
         if (!Dados.sessao()) await Dados.entrar(campos.login.value, campos.senha.value);
-        App.ir('#/inicio');
+        // Veio de um link (ex.: QR code da unidade) antes de entrar: segue para lá.
+        const destino = sessionStorage.getItem('destino');
+        sessionStorage.removeItem('destino');
+        App.ir(destino || '#/inicio');
       } catch (ex) { erro.textContent = ex.message; botao.disabled = false; }
     } },
       h('h1', null, primeiro ? 'Primeiro acesso' : 'Entrar'),
@@ -147,8 +150,14 @@
   window.Telas = { barra, campo };
 
   /* ---------------- nova avaliação ---------------- */
-  App.registrar('nova', async () => {
-    const [ests, unis, mods] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades'), Dados.listar('modelos')]);
+  /* unidadeId vem do QR code da unidade (#/nova/<id>): estabelecimento e unidade já escolhidos. */
+  App.registrar('nova', async (unidadeId) => {
+    let [ests, unis, mods] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades'), Dados.listar('modelos')]);
+    if (unidadeId && !unis.some((u) => u.id === unidadeId) && Servidor.ativo() && navigator.onLine) {
+      // Primeiro uso neste aparelho: os cadastros podem ainda não ter chegado do servidor.
+      try { await Sinc.agora(); } catch (e) { /* segue com o que tem */ }
+      [ests, unis, mods] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades'), Dados.listar('modelos')]);
+    }
     const estabelecimentos = U.ordenar(ests.filter((e) => e.ativo !== false), 'nome');
     const unidades = U.ordenar(unis.filter((u) => u.ativo !== false), 'nome');
     const modelos = U.ordenar(mods.filter((m) => m.ativo !== false), 'nome');
@@ -163,7 +172,21 @@
       selUni.replaceChildren(...unidades.filter((u) => u.estabelecimento_id === selEst.value).map((u) => h('option', { value: u.id }, u.nome)));
     };
     selEst.addEventListener('change', encherUnidades);
-    encherUnidades();
+    let avisoQr = null;
+    if (unidadeId) {
+      const u = unidades.find((x) => x.id === unidadeId);
+      if (u && estabelecimentos.some((e) => e.id === u.estabelecimento_id)) {
+        selEst.value = u.estabelecimento_id;
+        encherUnidades();
+        selUni.value = u.id;
+        avisoQr = h('div', { class: 'aviso-qr' }, `Aberta pelo QR code: ${(estabelecimentos.find((e) => e.id === u.estabelecimento_id) || {}).nome} · ${u.nome}. Confira o checklist e a data e toque em Começar.`);
+      } else {
+        avisoQr = h('div', { class: 'aviso-qr' }, unis.some((x) => x.id === unidadeId)
+          ? 'A unidade deste QR code está inativa no cadastro. Escolha a unidade abaixo.'
+          : 'A unidade deste QR code não foi encontrada neste aparelho' + (Servidor.ativo() ? ' (confira a internet e tente de novo)' : '') + '. Escolha a unidade abaixo.');
+        encherUnidades();
+      }
+    } else encherUnidades();
 
     const iniciar = async () => {
       erro.textContent = '';
@@ -190,6 +213,7 @@
 
     return h('div', { class: 'pagina estreita' },
       h('h1', null, 'Nova avaliação'),
+      avisoQr,
       h('div', { class: 'cartao' },
         Telas.campo('Estabelecimento', selEst),
         Telas.campo('Unidade (loja)', selUni),

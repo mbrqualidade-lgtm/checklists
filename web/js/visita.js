@@ -89,6 +89,30 @@
     App.mostrar();
   }
 
+  /* Frases prontas na NC (pedido do Marcelo em 28/11/2026): descrições já usadas na MESMA pergunta
+   * (identidade fixa, Nota.chaveItem) em outras avaliações do mesmo checklist que estão neste aparelho.
+   * Devolve uma função: pergunta -> até 5 frases, as mais usadas primeiro (empate: a mais recente). */
+  async function frasesUsadas(v) {
+    const mapa = new Map(); // chave da pergunta -> Map(texto sem diferença de maiúsculas/espaços -> {texto, vezes, data})
+    for (const o of await Dados.listar('visitas')) {
+      if (o.id === v.id || o.ativo === false || !o.modelo || o.modelo.nome !== v.modelo.nome) continue;
+      for (const sec of o.modelo.secoes) for (const it of sec.itens) {
+        const x = (o.respostas || {})[it.n];
+        const t = x && x.r === 'NC' ? String(x.descricao || '').trim() : '';
+        if (!t) continue;
+        const k = Nota.chaveItem(it);
+        if (!mapa.has(k)) mapa.set(k, new Map());
+        const m = mapa.get(k), igual = t.toLowerCase().replace(/\s+/g, ' ');
+        const f = m.get(igual) || { texto: t, vezes: 0, data: '' };
+        f.vezes++;
+        if (String(o.data) >= f.data) { f.data = String(o.data); f.texto = t; }
+        m.set(igual, f);
+      }
+    }
+    return (it) => [...(mapa.get(Nota.chaveItem(it)) || new Map()).values()]
+      .sort((a, b) => b.vezes - a.vezes || b.data.localeCompare(a.data)).slice(0, 5);
+  }
+
   /* ================= preenchimento ================= */
   App.registrar('visita', async (id, pagParam) => {
     const v = await obterVisita(id);
@@ -100,6 +124,7 @@
     if (novas.length) { v.areas = [...(v.areas || []), ...novas]; await Dados.salvar('visitas', v); }
     // Pontos (NC e observações) da última avaliação fechada desta unidade voltam para conferir.
     if (await Historico.preparar(v)) await Dados.salvar('visitas', v);
+    const frases = await frasesUsadas(v);
 
     const nSecoes = v.modelo.secoes.length;      // última página = observações gerais
     const chavePag = 'pag:' + v.id;
@@ -304,12 +329,26 @@
           Telas.campo('Prazo', h('input', { type: 'date', value: (plano && plano.prazo) || '', onchange: (e) => { r().plano = { ...(r().plano || {}), prazo: e.target.value }; gravar(); } })),
           Telas.campo('Responsável', h('input', { value: (plano && plano.responsavel) || '', oninput: (e) => { r().plano = { ...(r().plano || {}), responsavel: e.target.value }; gravar(); } }))));
       const areas = v.areas || [];
+      const descricao = h('textarea', { rows: 3, placeholder: 'O que foi visto e onde. Ex.: pia de mãos sem papel toalha na área de manipulação.',
+        oninput: (e) => { r().descricao = e.target.value; gravar(); if (e.target.value.trim()) { e.target.closest('.item').classList.remove('pendente'); atualizarPendencias(); } } }, x.descricao || '');
+      // Toque numa frase: campo vazio recebe a frase; com texto, a frase entra numa linha nova. Dá para ajustar depois.
+      const usarFrase = (texto) => {
+        const atual = descricao.value.trim();
+        if (atual.toLowerCase().includes(texto.toLowerCase())) { descricao.focus(); return; }
+        descricao.value = atual ? atual + '\n' + texto : texto;
+        descricao.dispatchEvent(new Event('input', { bubbles: true }));
+        descricao.focus();
+        descricao.setSelectionRange(descricao.value.length, descricao.value.length);
+      };
+      const sugestoes = frases(it);
       return h('div', { class: 'bloco-nc' },
         x.reincidente ? h('div', { class: 'etiqueta reinc' }, Historico.textoReincidente(x.reincidente)) : null,
         h('label', { class: 'campo' },
           h('span', null, 'Descrição da não conformidade', h('span', { class: 'obrig' }, ' *')),
-          h('textarea', { rows: 3, placeholder: 'O que foi visto e onde. Ex.: pia de mãos sem papel toalha na área de manipulação.',
-            oninput: (e) => { r().descricao = e.target.value; gravar(); if (e.target.value.trim()) { e.target.closest('.item').classList.remove('pendente'); atualizarPendencias(); } } }, x.descricao || '')),
+          descricao),
+        sugestoes.length ? h('div', { class: 'frases' },
+          h('small', null, 'Já usadas nesta pergunta (toque para usar e depois ajuste):'),
+          sugestoes.map((f) => h('button', { type: 'button', class: 'frase', title: `${f.texto} (usada ${f.vezes}x, última em ${U.data(f.data)})`, onclick: () => usarFrase(f.texto) }, h('span', { class: 'frase-tx' }, f.texto)))) : null,
         Fotos.galeria(v.id, (r().fotos = r().fotos || []), true, gravarJa, (v.marcas_fotos = v.marcas_fotos || {})),
         areas.length ? Telas.campo('Área / local', h('select', { onchange: (e) => { r().area = e.target.value; gravar(); } },
           h('option', { value: '' }, '— escolha a área —'),

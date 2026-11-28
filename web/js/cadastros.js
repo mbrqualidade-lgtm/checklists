@@ -161,6 +161,67 @@
       conteudo);
   }, { admin: true });
 
+  /* QR code da unidade (pedido do Marcelo em 28/11/2026): colado na loja, abre "Nova avaliação" já com
+   * o estabelecimento e a unidade escolhidos (rota #/nova/<id da unidade>). Quem não entrou no app vê o login
+   * antes e depois segue para a avaliação. O QR é gerado no aparelho (web/js/qrcode.js). */
+  function enderecoQr(u) {
+    return location.href.split('#')[0] + '#/nova/' + encodeURIComponent(u.id);
+  }
+
+  /* Imagem para imprimir: nome do estabelecimento e da unidade, QR grande e uma linha de instrução. */
+  function imagemQr(est, u) {
+    const qr = QR.desenhar(enderecoQr(u), document.createElement('canvas'), 16, 4);
+    const larg = Math.max(qr.width + 120, 900), alt = qr.height + 330;
+    const c = document.createElement('canvas');
+    c.width = larg;
+    c.height = alt;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, larg, alt);
+    ctx.fillStyle = '#3a3a3c';
+    ctx.fillRect(0, 0, larg, 14);
+    ctx.textAlign = 'center';
+    const caber = (texto, max) => { // diminui a letra até o texto caber na largura
+      let t = max;
+      do { ctx.font = `bold ${t}px Arial, sans-serif`; t -= 2; } while (ctx.measureText(texto).width > larg - 80 && t > 16);
+    };
+    caber(est.nome, 56);
+    ctx.fillText(est.nome, larg / 2, 100);
+    ctx.fillStyle = '#a7832a';
+    caber(u.nome, 44);
+    ctx.fillText(u.nome, larg / 2, 160);
+    ctx.drawImage(qr, (larg - qr.width) / 2, 190);
+    ctx.fillStyle = '#3a3a3c';
+    ctx.font = '28px Arial, sans-serif';
+    ctx.fillText('Aponte a câmera do celular para começar a avaliação', larg / 2, 190 + qr.height + 60);
+    ctx.fillStyle = '#6b6b70';
+    ctx.font = '20px Arial, sans-serif';
+    ctx.fillText('App de checklists · é preciso entrar com usuário e senha', larg / 2, 190 + qr.height + 100);
+    return c;
+  }
+
+  function janelaQr(est, u) {
+    let qr;
+    try { qr = QR.desenhar(enderecoQr(u), document.createElement('canvas'), 6, 4); }
+    catch (e) { U.aviso(e.message, 'erro'); return; }
+    qr.className = 'qr-previa';
+    const fundo = h('div', { class: 'modal-fundo', onclick: (ev) => { if (ev.target === fundo) fundo.remove(); } },
+      h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+        h('h3', null, `QR code: ${est.nome} · ${u.nome}`),
+        h('div', { class: 'qr-caixa' }, qr),
+        h('p', { class: 'dica' }, 'Imprima e cole na unidade. Ao ler com a câmera do celular, o app abre a nova avaliação já com esta unidade escolhida (quem não entrou no app faz o login antes). O QR não muda: só precisa imprimir de novo se a unidade for apagada e cadastrada outra vez.'),
+        h('div', { class: 'modal-botoes' },
+          h('button', { class: 'btn secundario', onclick: () => fundo.remove() }, 'Fechar'),
+          h('button', { class: 'btn primario', onclick: () => {
+            imagemQr(est, u).toBlob((b) => {
+              if (!b) { U.aviso('Não foi possível gerar a imagem.', 'erro'); return; }
+              Pdf.baixar(b, `QR ${est.nome} ${u.nome}.png`.replace(/[\\/:*?"<>|]/g, '-'));
+              U.aviso('Imagem salva na pasta Downloads. Abra e imprima.');
+            }, 'image/png');
+          } }, 'Baixar imagem para imprimir'))));
+    document.body.appendChild(fundo);
+  }
+
   async function telaUnidades() {
     const [ests, unis] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades')]);
     const editarEst = (e = {}) => formulario(e.id ? 'Editar estabelecimento' : 'Novo estabelecimento', [
@@ -173,7 +234,7 @@
     });
     const editarUni = (est, u = {}) => formulario(u.id ? `Editar unidade (${est.nome})` : `Nova unidade (${est.nome})`, [
       { nome: 'nome', rotulo: 'Nome da unidade', valor: u.nome },
-      { nome: 'codigo', rotulo: 'Código (opcional)', valor: u.codigo, dica: 'Usado depois para abrir pelo QR code.' },
+      { nome: 'codigo', rotulo: 'Código (opcional)', valor: u.codigo, dica: 'Só para sua organização (ex.: L01).' },
       { nome: 'email', rotulo: 'E-mail do cliente (opcional)', tipo: 'email', valor: u.email, dica: 'Sugerido ao enviar o relatório.' },
       { nome: 'areas', rotulo: 'Áreas (uma por linha)', tipo: 'textarea', linhas: 8, valor: (u.areas || []).join('\n'),
         dica: 'Aparecem para escolher na não conformidade e organizam o relatório.' },
@@ -200,7 +261,9 @@
               h('strong', null, u.nome), u.codigo ? h('span', { class: 'etiqueta' }, u.codigo) : null,
               u.ativo === false ? h('span', { class: 'etiqueta' }, 'inativa') : null,
               h('small', null, (u.areas || []).length ? `${u.areas.length} áreas: ${u.areas.join(' · ')}` : 'Sem áreas cadastradas')),
-            h('button', { class: 'link', onclick: () => editarUni(e, u) }, 'Editar'))))
+            h('div', { class: 'acoes-cad' },
+              u.ativo === false ? null : h('button', { class: 'link', onclick: () => janelaQr(e, u) }, 'QR code'),
+              h('button', { class: 'link', onclick: () => editarUni(e, u) }, 'Editar')))))
             : h('p', { class: 'vazio' }, 'Nenhuma unidade.');
         })()))
         : h('p', { class: 'vazio' }, 'Nenhum estabelecimento cadastrado.'));

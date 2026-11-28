@@ -40,6 +40,82 @@
       .map((a) => ({ area: a, itens: lista.filter((x) => (x.area || '') === a) }));
   }
 
+  /* Botões "Salvar PDF" e "Enviar" (comuns ao relatório da avaliação e ao relatório de evolução).
+   * Enviar (pedido do Marcelo em 27/11/2026): no celular abre a lista do aparelho (WhatsApp, e-mail, Drive...)
+   * já com o PDF anexado. O PDF fica pronto antes do toque: o aparelho só aceita compartilhar logo depois do toque.
+   * Sem compartilhar (alguns computadores): salva o PDF e abre o e-mail ou o WhatsApp para anexar à mão. */
+  function botoesEnvio({ info, obterPdf, nome, textoMsg, email }) {
+    let botoes = [];
+    async function acao(fn) {
+      const antes = info.textContent;
+      botoes.forEach((b) => { b.disabled = true; });
+      try { await fn(); info.textContent = antes; }
+      catch (e) { if (e && e.name === 'AbortError') info.textContent = antes; else { console.error(e); info.textContent = 'Não foi possível: ' + (e.message || e); } }
+      finally { botoes.forEach((b) => { b.disabled = false; }); }
+    }
+    const salvar = async () => {
+      const blob = await obterPdf();
+      Pdf.baixar(blob, nome + '.pdf');
+      return blob;
+    };
+    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => acao(async () => {
+      const blob = await salvar();
+      U.aviso(`PDF salvo (${Math.round(blob.size / 1024)} KB). Está na pasta Downloads.`);
+    }) }, 'Salvar PDF');
+    const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }));
+    const botaoComp = podeCompartilhar ? h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
+      const blob = await obterPdf();
+      try {
+        await navigator.share({ files: [new File([blob], nome + '.pdf', { type: 'application/pdf' })], title: nome });
+      } catch (e) {
+        if (e && e.name === 'NotAllowedError') throw new Error('o aparelho não abriu o envio. Toque de novo em "Enviar".');
+        throw e;
+      }
+    }) }, 'Enviar por WhatsApp ou e-mail') : null;
+    const botaoEmail = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
+      await salvar();
+      const corpo = `${textoMsg}\n\n(Anexe o arquivo "${nome}.pdf", que está na pasta Downloads.)`;
+      location.href = `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(nome)}&body=${encodeURIComponent(corpo)}`;
+      U.aviso('PDF salvo em Downloads. Anexe o arquivo no e-mail que abriu.');
+    }) }, 'Enviar por e-mail');
+    const botaoZap = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
+      await salvar();
+      window.open(`https://wa.me/?text=${encodeURIComponent(textoMsg)}`, '_blank', 'noopener');
+      U.aviso('PDF salvo em Downloads. No WhatsApp, escolha a conversa e anexe o arquivo.');
+    }) }, 'Enviar por WhatsApp');
+    botoes = [botaoPdf, botaoComp, botaoEmail, botaoZap].filter(Boolean);
+    return { botoes, podeCompartilhar };
+  }
+
+  /* Põe a tela no modo relatório (fundo cinza, páginas em escala, título = nome do PDF) até sair da rota. */
+  function modoRelatorio(paginas, titulo) {
+    const tituloAntes = document.title;
+    document.title = titulo; // vira o nome sugerido do PDF
+    document.body.classList.add('modo-relatorio');
+    const ajustar = () => { paginas.style.zoom = Math.min(1, (window.innerWidth - 16) / LARG); };
+    const sair = () => {
+      document.body.classList.remove('modo-relatorio');
+      document.title = tituloAntes;
+      window.removeEventListener('resize', ajustar);
+      window.removeEventListener('hashchange', sair);
+    };
+    window.addEventListener('hashchange', sair);
+    window.addEventListener('resize', ajustar);
+    return ajustar;
+  }
+
+  /* Números das páginas ("Página X de Y" no cabeçalho). */
+  function numerarPaginas(paginas) {
+    const todas = [...paginas.querySelectorAll('.rel-pag')];
+    todas.forEach((p, k) => {
+      p.querySelectorAll('.pg').forEach((e) => { e.textContent = k + 1; });
+      p.querySelectorAll('.tot').forEach((e) => { e.textContent = todas.length; });
+    });
+    return todas;
+  }
+
+  window.Rel = { botoesEnvio, modoRelatorio, numerarPaginas, dataLonga };
+
   App.registrar('relatorio', async (id) => {
     let v = await Dados.obter('visitas', id);
     if (!v && Servidor.ativo() && Dados.sessao() && Dados.sessao().token) { await Sinc.agora(); v = await Dados.obter('visitas', id); }
@@ -62,59 +138,17 @@
     /* ---------- barra (some na impressão) ---------- */
     const info = h('span', { class: 'rel-info' }, 'Preparando as fotos…');
     // O app monta o PDF sozinho (a impressão do navegador gerou PDF vazio no celular em 27/11/2026).
-    let pdfPronto = null; // guardado para "Compartilhar" não montar de novo
+    let pdfPronto = null; // guardado para "Enviar" não montar de novo
     async function obterPdf() {
       if (pdfPronto) return pdfPronto;
       const lista = [...paginas.querySelectorAll('.rel-pag')];
       pdfPronto = await Pdf.gerar(lista, nomeArquivo(v), (i, t) => { info.textContent = `Montando o PDF: página ${i + 1} de ${t}…`; });
       return pdfPronto;
     }
-    async function acao(fn) {
-      const antes = info.textContent;
-      botoesPdf.forEach((b) => { b.disabled = true; });
-      try { await fn(); info.textContent = antes; }
-      catch (e) { if (e && e.name === 'AbortError') info.textContent = antes; else { console.error(e); info.textContent = 'Não foi possível: ' + (e.message || e); } }
-      finally { botoesPdf.forEach((b) => { b.disabled = false; }); }
-    }
     const uni = v.unidade_id ? await Dados.obter('unidades', v.unidade_id) : null;
-    const emailCliente = (uni && uni.email) || '';
-    const salvar = async () => {
-      const blob = await obterPdf();
-      Pdf.baixar(blob, nomeArquivo(v) + '.pdf');
-      return blob;
-    };
-    const botaoPdf = h('button', { class: 'btn ouro', disabled: true, onclick: () => acao(async () => {
-      const blob = await salvar();
-      U.aviso(`PDF salvo (${Math.round(blob.size / 1024)} KB). Está na pasta Downloads.`);
-    }) }, 'Salvar PDF');
-    // Enviar (pedido do Marcelo em 27/11/2026): no celular abre a lista do aparelho (WhatsApp, e-mail, Drive...)
-    // já com o PDF anexado. O PDF fica pronto antes do toque: o aparelho só aceita compartilhar logo depois do toque.
-    const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] }));
-    const textoMsg = `Relatório da avaliação de ${U.data(v.data)} – ${v.estabelecimento_nome} · ${v.unidade_nome}.`;
-    const botaoComp = podeCompartilhar ? h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
-      const blob = await obterPdf();
-      try {
-        await navigator.share({ files: [new File([blob], nomeArquivo(v) + '.pdf', { type: 'application/pdf' })], title: nomeArquivo(v) });
-      } catch (e) {
-        if (e && e.name === 'NotAllowedError') throw new Error('o aparelho não abriu o envio. Toque de novo em "Enviar".');
-        throw e;
-      }
-    }) }, 'Enviar por WhatsApp ou e-mail') : null;
-    // Sem compartilhar (alguns computadores): salva o PDF e abre o e-mail ou o WhatsApp para anexar.
-    const botaoEmail = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
-      await salvar();
-      const corpo = `${textoMsg}
-
-(Anexe o arquivo "${nomeArquivo(v)}.pdf", que está na pasta Downloads.)`;
-      location.href = `mailto:${encodeURIComponent(emailCliente)}?subject=${encodeURIComponent(nomeArquivo(v))}&body=${encodeURIComponent(corpo)}`;
-      U.aviso('PDF salvo em Downloads. Anexe o arquivo no e-mail que abriu.');
-    }) }, 'Enviar por e-mail');
-    const botaoZap = podeCompartilhar ? null : h('button', { class: 'btn primario', disabled: true, onclick: () => acao(async () => {
-      await salvar();
-      window.open(`https://wa.me/?text=${encodeURIComponent(textoMsg)}`, '_blank', 'noopener');
-      U.aviso('PDF salvo em Downloads. No WhatsApp, escolha a conversa e anexe o arquivo.');
-    }) }, 'Enviar por WhatsApp');
-    const botoesPdf = [botaoPdf, botaoComp, botaoEmail, botaoZap].filter(Boolean);
+    const envio = botoesEnvio({ info, obterPdf, nome: nomeArquivo(v), email: (uni && uni.email) || '',
+      textoMsg: `Relatório da avaliação de ${U.data(v.data)} – ${v.estabelecimento_nome} · ${v.unidade_nome}.` });
+    const botoesPdf = envio.botoes, podeCompartilhar = envio.podeCompartilhar;
     const barra = h('div', { class: 'rel-barra' },
       h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, '◀ Voltar'),
       ...botoesPdf, info);
@@ -323,26 +357,10 @@
         h('div', { class: 'cargo' }, ('Responsável pelo estabelecimento' + (ass.cargo ? ' · ' + ass.cargo : '')).toUpperCase())) : null));
 
     /* ---------- números das páginas, escala na tela, nome do arquivo ---------- */
-    const todas = [...paginas.querySelectorAll('.rel-pag')];
-    todas.forEach((p, k) => {
-      p.querySelectorAll('.pg').forEach((e) => { e.textContent = k + 1; });
-      p.querySelectorAll('.tot').forEach((e) => { e.textContent = todas.length; });
-    });
+    const todas = numerarPaginas(paginas);
 
     medir.remove(); // o app põe a montagem no lugar dela ao terminar
-
-    const tituloAntes = document.title;
-    document.title = nomeArquivo(v); // vira o nome sugerido do PDF
-    document.body.classList.add('modo-relatorio');
-    const ajustar = () => { paginas.style.zoom = Math.min(1, (window.innerWidth - 16) / LARG); };
-    const sair = () => {
-      document.body.classList.remove('modo-relatorio');
-      document.title = tituloAntes;
-      window.removeEventListener('resize', ajustar);
-      window.removeEventListener('hashchange', sair);
-    };
-    window.addEventListener('hashchange', sair);
-    window.addEventListener('resize', ajustar);
+    const ajustar = modoRelatorio(paginas, nomeArquivo(v));
 
     // A montagem mede alturas sem escala; a escala da tela entra depois, quando a tela já está no lugar.
     setTimeout(async () => {
