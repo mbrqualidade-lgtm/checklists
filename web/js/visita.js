@@ -62,6 +62,7 @@
       h('h1', null, 'Avaliação aberta em outro aparelho'),
       h('p', null, `${v.estabelecimento_nome} · ${v.unidade_nome} · ${U.data(v.data)}`),
       Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas (até a última sincronização)`),
+      h('p', { class: 'dica' }, 'Antes, se puder, confira no outro aparelho: no alto da avaliação deve aparecer "Tudo enviado". Se estiver "Falta enviar", deixe aquele aparelho com internet por um instante.'),
       h('p', null, 'Você pode continuar aqui. O outro aparelho passa a só visualizar. Se ele tiver respostas que ainda não enviou (por estar sem internet), elas são juntadas quando ele sincronizar; numa pergunta respondida nos dois, vale a deste aparelho.'),
       erro,
       h('div', { class: 'botoes' },
@@ -125,7 +126,13 @@
             h('div', { class: 'cab-unidade' }, `${v.estabelecimento_nome} · ${v.unidade_nome}`),
             h('div', { class: 'cab-modelo' }, `${v.modelo.nome} · ${U.data(v.data)}`)),
           h('div', { class: 'cab-botoes' },
-            h('button', { class: 'btn secundario pequeno', onclick: async () => { await gravarJa(); U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio'); } }, 'Salvar e sair'),
+            h('button', { class: 'btn secundario pequeno', onclick: async (e) => {
+              e.currentTarget.disabled = true;
+              await gravarJa();
+              // Avisa se ainda falta enviar (importante antes de continuar em outro aparelho).
+              if (!(await Sinc.conferirAntesDeSair(v.id))) { e.target.closest('button').disabled = false; return; }
+              U.aviso('Avaliação salva. Continue quando quiser.'); App.ir('#/inicio');
+            } }, 'Salvar e sair'),
             h('button', { class: 'link perigo pequeno', onclick: async () => {
               await gravarJa();
               transferida = true; // para de gravar daqui enquanto pergunta
@@ -133,6 +140,7 @@
             } }, 'Excluir'))),
         Telas.barra(p.pct, `${p.feitos} de ${p.total} respondidas`),
         notaAoVivo(),
+        Sinc.avisoVisita(v.id, true),
         // Fica fixo no alto junto com o progresso (pedido do Marcelo em 27/11/2026).
         pag >= 0 && pag < nSecoes ? h('div', { class: 'botoes-secao' },
           h('button', { class: 'btn secundario pequeno', onclick: () => marcarRestantes('C') }, 'Restantes: Conforme'),
@@ -236,6 +244,9 @@
         h('h2', { class: 'titulo-secao' }, h('span', { class: 'num-secao' }, '↺'), 'Visita anterior',
           h('small', null, `Pontos da avaliação de ${U.data(ant.data)}`)),
         h('p', { class: 'dica' }, 'Para cada ponto, marque se persiste, se foi resolvido ou se não deu para verificar. "Persiste" já registra o ponto nesta avaliação como REINCIDENTE (a pergunta vira Não conforme, ou a observação é copiada). O que ficar sem marcação vira "não verificada" ao fechar e volta na próxima visita.'),
+        Historico.vencidos(v).length ? h('div', { class: 'cartao alerta' },
+          h('strong', null, `${Historico.vencidos(v).length} ${Historico.vencidos(v).length === 1 ? 'ponto tinha' : 'pontos tinham'} plano de ação com prazo já vencido nesta visita.`),
+          Historico.vencidos(v).length === 1 ? ' Confira se foi corrigido.' : ' Confira se foram corrigidos.') : null,
         ...ordem.filter((a) => lista.some((p) => (p.area || '') === a)).map((a) => h('div', { class: 'grupo-area' },
           h('h3', null, a || 'Sem área indicada'),
           lista.filter((p) => (p.area || '') === a).map((p) => Historico.cartao(v, p, aoMarcarAnterior, false)))),
@@ -587,6 +598,7 @@
           h('div', { class: 'cab-modelo' }, `Visita de ${U.data(v.data)} · avaliador: ${v.usuario}`),
           v.status !== 'FECHADA' ? h('span', { class: 'etiqueta' }, 'Em andamento') : null),
         h('div', { class: 'placares' }, placar(t, ambas.temPeso ? 'Com peso' : ''), ambas.temPeso ? placar(ts, 'Sem peso') : null)),
+      v.usuario === (Dados.sessao() || {}).login ? Sinc.avisoVisita(v.id) : null,
       // Fim da avaliação: salvar e enviar o relatório (pedido do Marcelo em 27/11/2026).
       v.status === 'FECHADA' ? h('div', { class: 'cartao destaque enviar-rel' },
         h('p', null, 'Avaliação fechada. Salve o relatório em PDF ou envie por WhatsApp ou e-mail.'),
@@ -610,7 +622,8 @@
         h('h2', null, `Pontos da visita anterior (${U.data(v.anteriores.data)})`),
         h('ul', { class: 'lista-anteriores' }, Historico.pontos(v).map((p) => h('li', { class: 's-' + (p.situacao || 'nenhuma') },
           h('strong', null, Historico.NOME_SITUACAO[p.situacao || ''] + ': '),
-          `${p.tipo === 'nc' ? 'Pergunta ' + p.n : 'Observação'}${p.area ? ' · ' + p.area : ''} — ${p.descricao}`)))) : null,
+          `${p.tipo === 'nc' ? 'Pergunta ' + p.n : 'Observação'}${p.area ? ' · ' + p.area : ''} — ${p.descricao}`,
+          Historico.prazo(p, v.data) ? h('small', { class: 'anterior-prazo' + (Historico.prazo(p, v.data).vencido ? ' vencido' : '') }, ' ' + Historico.prazo(p, v.data).texto) : null)))) : null,
       naoAvaliados.length ? h('section', { class: 'cartao' },
         h('h2', null, `Itens não avaliados (${naoAvaliados.length})`),
         h('ul', { class: 'nao-avaliados' }, naoAvaliados.map((it) => h('li', null, `${it.n} — ${it.texto}`)))) : null,

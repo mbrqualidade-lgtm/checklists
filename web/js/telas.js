@@ -81,6 +81,8 @@
           : semCadastro()),
       abertas.length ? h('section', null, h('h2', null, 'Em andamento'),
         h('div', { class: 'lista' }, abertas.map((v) => cartaoVisita(v, true)))) : null,
+      Sinc.avisoGeral(),
+      Dados.ehAdmin() ? await Copia.lembrete(visitas) : null,
       h('section', null, h('h2', null, 'Avaliações fechadas'),
         fechadas.length ? h('div', { class: 'lista' }, fechadas.map((v) => cartaoVisita(v, false)))
           : h('p', { class: 'vazio' }, 'Nenhuma avaliação fechada ainda.')));

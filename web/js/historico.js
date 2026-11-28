@@ -35,24 +35,35 @@
     if (!p) return null;
     const pontos = [];
     const origem = (x) => (x && x.reincidente) || null; // já vinha de antes: guarda desde quando e quantas vezes
+    // Número de cada pergunta NESTA avaliação, pela identidade fixa (o checklist pode ter sido reordenado no editor).
+    const numeroAqui = new Map();
+    for (const sec of (v.modelo && v.modelo.secoes) || []) for (const it of sec.itens) numeroAqui.set(Nota.chaveItem(it), it.n);
+    // Ponto de pergunta: acerta o número; se a pergunta saiu do checklist, o ponto vira observação geral.
+    const ajustar = (q) => {
+      if (q.tipo !== 'nc') return q;
+      const item = q.item || 'q' + q.n;
+      if (numeroAqui.has(item)) return { ...q, item, n: numeroAqui.get(item) };
+      return { ...q, item, tipo: 'obs', pergunta_removida: q.pergunta_removida || q.n, n: undefined };
+    };
+    const plano = (x) => (x && x.plano && (x.plano.prazo || x.plano.responsavel) ? { prazo: x.plano.prazo || '', responsavel: x.plano.responsavel || '' } : null);
     for (const sec of (p.modelo && p.modelo.secoes) || []) for (const it of sec.itens) {
       const x = (p.respostas || {})[it.n];
       if (!x || x.r !== 'NC') continue;
       const o = origem(x);
-      pontos.push({ chave: `${p.id}:${it.n}`, tipo: 'nc', n: it.n, pergunta: it.texto, secao: sec.nome, area: x.area || '',
+      pontos.push(ajustar({ chave: `${p.id}:${it.n}`, tipo: 'nc', n: it.n, item: Nota.chaveItem(it), pergunta: it.texto, secao: sec.nome, area: x.area || '',
         descricao: x.descricao || '', fotos: [...(x.fotos || [])], desde: (o && o.desde) || p.data,
         vezes: o ? o.vezes || 2 : 1, // nº de visitas seguidas em que apareceu
-        situacao: '' });
+        plano: plano(x), situacao: '' }));
     }
     for (const ob of p.observacoes || []) {
       if (!String(ob.descricao || '').trim()) continue;
       const o = origem(ob);
       pontos.push({ chave: `${p.id}:obs:${ob.id}`, tipo: 'obs', area: ob.area || '', descricao: ob.descricao, fotos: [...(ob.fotos || [])],
-        desde: (o && o.desde) || p.data, vezes: o ? o.vezes || 2 : 1, situacao: '' });
+        desde: (o && o.desde) || p.data, vezes: o ? o.vezes || 2 : 1, plano: plano(ob), situacao: '' });
     }
     // O que não foi verificado na visita anterior continua aparecendo.
     for (const q of (p.anteriores && p.anteriores.pontos) || []) {
-      if (q.situacao === 'nao_verificada' || !q.situacao) pontos.push({ ...q, situacao: '', nao_verificada_em: p.data });
+      if (q.situacao === 'nao_verificada' || !q.situacao) pontos.push(ajustar({ ...q, situacao: '', nao_verificada_em: p.data }));
     }
     return { visita_id: p.id, data: p.data, pontos };
   }
@@ -118,17 +129,39 @@
     return `REINCIDENTE · desde ${U.data(r.desde)}${r.vezes > 2 ? ` · ${r.vezes}ª visita seguida` : ''}`;
   }
 
+  /* Prazo do plano de ação do ponto, comparado com a data de referência (a data desta visita).
+   * Devolve null se o ponto não tinha plano. */
+  function prazo(p, dataRef) {
+    const pl = p && p.plano;
+    if (!pl || (!pl.prazo && !pl.responsavel)) return null;
+    const vencido = !!pl.prazo && pl.prazo < (dataRef || U.hoje());
+    const partes = [pl.responsavel ? 'responsável ' + pl.responsavel : null, pl.prazo ? 'prazo ' + U.data(pl.prazo) : 'sem prazo'].filter(Boolean);
+    return { vencido, texto: 'Plano de ação: ' + partes.join(', ') + (vencido ? ' (vencido)' : '') };
+  }
+
+  /* Pontos com prazo vencido que ainda não foram marcados como resolvidos. */
+  function vencidos(v) { return pontos(v).filter((p) => p.situacao !== 'resolvida' && (prazo(p, v.data) || {}).vencido); }
+
+  function referencia(p) {
+    if (p.tipo === 'nc') return `Pergunta ${p.n} · ${p.secao}`;
+    if (p.pergunta_removida) return `Pergunta ${p.pergunta_removida} (saiu do checklist) · ${p.secao || ''}`;
+    return 'Observação geral';
+  }
+
   /* Cartão de um ponto. compacto = dentro da pergunta (sem fotos nem pergunta). */
   function cartao(v, p, aoMudar, compacto) {
     const resp = p.tipo === 'nc' ? v.respostas[p.n] : null;
     const dicaAgora = p.tipo === 'nc' && !p.situacao && resp && resp.r
       ? `Nesta visita a pergunta ${p.n} está como ${{ C: 'Conforme', NC: 'Não conforme', NA: 'Não aplicável', NAV: 'Não avaliado' }[resp.r]}.` : '';
+    const pz = prazo(p, v.data);
     return h('div', { class: `anterior s-${p.situacao || 'nenhuma'}${compacto ? ' compacto' : ''}`, 'data-chave': p.chave },
       h('div', { class: 'anterior-ref' },
-        compacto ? `Visita anterior (${U.data(p.desde)})` : (p.tipo === 'nc' ? `Pergunta ${p.n} · ${p.secao}` : 'Observação geral'),
+        compacto ? `Visita anterior (${U.data(p.desde)})` : referencia(p),
         p.vezes > 1 ? h('span', { class: 'etiqueta reinc' }, `já reincidente, desde ${U.data(p.desde)}`) : null,
-        p.nao_verificada_em ? h('span', { class: 'etiqueta' }, `não verificada em ${U.data(p.nao_verificada_em)}`) : null),
+        p.nao_verificada_em ? h('span', { class: 'etiqueta' }, `não verificada em ${U.data(p.nao_verificada_em)}`) : null,
+        pz && pz.vencido && p.situacao !== 'resolvida' ? h('span', { class: 'etiqueta reinc' }, 'prazo vencido') : null),
       h('p', { class: 'anterior-desc' }, p.descricao || '(sem descrição)', compacto && p.area ? h('small', null, ` · ${p.area}`) : null),
+      pz ? h('small', { class: 'anterior-prazo' + (pz.vencido ? ' vencido' : '') }, pz.texto) : null,
       !compacto && (p.fotos || []).length ? h('div', { class: 'fotos' }, p.fotos.map((id) => Fotos.miniatura(id, null))) : null,
       dicaAgora ? h('small', { class: 'dica' }, dicaAgora) : null,
       h('div', { class: 'situacoes', role: 'radiogroup', 'aria-label': 'Situação do ponto da visita anterior' },
@@ -138,5 +171,5 @@
         }, b.rotulo))));
   }
 
-  raiz.Historico = { preparar, montar, pontos, marcar, aoResponder, semMarcacao, fecharPendentes, cartao, textoReincidente, NOME_SITUACAO };
+  raiz.Historico = { preparar, montar, pontos, marcar, aoResponder, semMarcacao, fecharPendentes, cartao, textoReincidente, prazo, vencidos, referencia, mesmoChecklist, NOME_SITUACAO };
 })(this);

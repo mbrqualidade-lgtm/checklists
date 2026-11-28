@@ -129,7 +129,14 @@
     return { com, sem: peso ? calcular(modelo, false, respostas) : com, temPeso: peso };
   }
 
-  const Nota = { RESPOSTAS, resposta, calcular, classificar, progresso, pendenciasParaFechar, temPeso, ambas };
+  /* Identidade fixa da pergunta (não muda quando o checklist é reordenado e renumerado no editor).
+   * Pergunta antiga, sem id: "q" + número original (o editor grava exatamente esse id na 1ª edição),
+   * assim avaliações antigas continuam ligadas à mesma pergunta no histórico e na evolução. */
+  function chaveItem(it) {
+    return (it && it.id) || 'q' + (it && it.n);
+  }
+
+  const Nota = { RESPOSTAS, resposta, calcular, classificar, progresso, pendenciasParaFechar, temPeso, ambas, chaveItem };
   if (typeof module !== 'undefined' && module.exports) module.exports = Nota;
   else raiz.Nota = Nota;
 })(this);

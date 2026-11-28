@@ -143,6 +143,101 @@
   function mudarEstado(e) {
     estado = e;
     desenhar();
+    window.dispatchEvent(new CustomEvent('checklists:sinc'));
+  }
+
+  /* ---------- aviso de "falta enviar" (pedido do Marcelo em 27/11/2026) ---------- */
+  async function pendentesDaVisita(id) {
+    const f = await DB.obter('fila', 'visitas:' + id);
+    const fotos = (await DB.listar('fotos')).filter((x) => x.visita_id === id && !x.enviada);
+    return { registro: !!f, recusado: (f && f.erro) || '', fotos: fotos.length };
+  }
+
+  async function contarPendentes() {
+    const s = Dados.sessao();
+    if (!s) return { registros: 0, fotos: 0 };
+    const fila = minhaFila(await DB.listar('fila'), s).filter((x) => !x.erro);
+    const fotos = (await Fotos.pendentes(s)).filter((x) => !x.erro);
+    return { registros: fila.length, fotos: fotos.length };
+  }
+
+  function motivo() {
+    if (estado.tipo === 'offline' || !navigator.onLine) return ' (sem internet agora)';
+    if (estado.tipo === 'entrar' || Dados.semToken()) return ' (é preciso Sair e Entrar de novo, com internet)';
+    if (estado.tipo === 'erro') return ' (falha ao falar com o servidor)';
+    return '';
+  }
+
+  function partesTexto(registro, fotos) {
+    return [registro ? 'as respostas' : null, fotos ? `${fotos} ${fotos === 1 ? 'foto' : 'fotos'}` : null].filter(Boolean).join(' e ');
+  }
+
+  /* Elemento que se atualiza sozinho a cada sincronização. */
+  function vivo(classe, desenharEm) {
+    const el = h('div', { class: classe });
+    let visto = false; // só larga de ouvir depois de ter estado na tela e saído dela
+    const atualizar = async () => {
+      if (el.isConnected) visto = true;
+      else if (visto) { window.removeEventListener('checklists:sinc', atualizar); return; }
+      await desenharEm(el);
+    };
+    window.addEventListener('checklists:sinc', atualizar);
+    setTimeout(atualizar);
+    return el;
+  }
+
+  /* Situação do envio de UMA avaliação. compacto = linha curta no alto da avaliação. */
+  function avisoVisita(id, compacto) {
+    if (!Servidor.ativo()) return null;
+    return vivo('envio' + (compacto ? ' compacto' : ''), async (el) => {
+      const p = await pendentesDaVisita(id);
+      if (p.recusado) {
+        el.className = 'envio erro' + (compacto ? ' compacto' : '');
+        el.replaceChildren(h('span', null, '⚠ O servidor recusou esta avaliação: ' + p.recusado));
+        return;
+      }
+      const falta = p.registro || p.fotos;
+      el.className = 'envio ' + (falta ? 'falta' : 'ok') + (compacto ? ' compacto' : '');
+      if (!falta) { el.replaceChildren(h('span', null, '✓ Tudo enviado ao servidor')); return; }
+      const texto = `Falta enviar ${partesTexto(p.registro, p.fotos)}${motivo()}`;
+      if (compacto) { el.replaceChildren(h('span', null, '↑ ' + texto)); return; }
+      el.replaceChildren(
+        h('span', null, `⚠ ${texto}. Está guardado neste aparelho e sobe sozinho quando houver internet, com o app aberto. Se for continuar ou ver em outro aparelho, espere aparecer "Tudo enviado".`),
+        navigator.onLine && !Dados.semToken() ? h('button', { class: 'btn secundario pequeno', onclick: () => agora() }, 'Enviar agora') : null);
+    });
+  }
+
+  /* Aviso no Início: tudo o que este usuário ainda tem para enviar. */
+  function avisoGeral() {
+    if (!Servidor.ativo()) return null;
+    return vivo('envio-geral', async (el) => {
+      const c = await contarPendentes();
+      if (!c.registros && !c.fotos || estado.tipo === 'enviando') { el.replaceChildren(); el.className = 'envio-geral'; return; }
+      el.className = 'envio-geral cartao alerta';
+      const itens = [c.registros ? `${c.registros} ${c.registros === 1 ? 'alteração' : 'alterações'}` : null, c.fotos ? `${c.fotos} ${c.fotos === 1 ? 'foto' : 'fotos'}` : null].filter(Boolean).join(' e ');
+      el.replaceChildren(
+        h('strong', null, `Ainda não enviado ao servidor: ${itens}${motivo()}.`),
+        h('p', null, 'Está guardado neste aparelho e sobe sozinho quando houver internet, com o app aberto. Não apague os dados do navegador nem desinstale o app antes disso.'),
+        Dados.semToken()
+          ? h('button', { class: 'btn secundario pequeno', onclick: entrarDeNovo }, 'Entrar de novo')
+          : navigator.onLine ? h('button', { class: 'btn secundario pequeno', onclick: () => agora() }, 'Enviar agora') : null);
+    });
+  }
+
+  /* "Salvar e sair": tenta enviar agora; se ainda faltar, pergunta. Devolve true para sair. */
+  async function conferirAntesDeSair(id) {
+    if (!Servidor.ativo()) return true;
+    const s = Dados.sessao();
+    if (navigator.onLine && s && s.token) {
+      U.aviso('Enviando ao servidor…');
+      await Promise.race([agora(), new Promise((ok) => setTimeout(ok, 10000))]);
+    }
+    const p = await pendentesDaVisita(id);
+    if (!p.registro && !p.fotos) return true;
+    return U.confirmar('Ainda falta enviar',
+      `${partesTexto(p.registro, p.fotos).replace(/^./, (c) => c.toUpperCase())} desta avaliação ainda ${p.registro || p.fotos > 1 ? 'estão' : 'está'} só neste aparelho${motivo()}. ` +
+      'Fica guardado e sobe sozinho quando houver internet, com o app aberto. Se for continuar em outro aparelho, espere aparecer "Tudo enviado" no alto da avaliação.',
+      'Sair mesmo assim');
   }
 
   function desenhar() {
@@ -204,5 +299,5 @@
     agendar(500);
   }
 
-  raiz.Sinc = { enfileirar, agendar, sincronizar, agora, desenhar, iniciar, pendentesDoUsuario };
+  raiz.Sinc = { enfileirar, agendar, sincronizar, agora, desenhar, iniciar, pendentesDoUsuario, pendentesDaVisita, contarPendentes, avisoVisita, avisoGeral, conferirAntesDeSair };
 })(this);

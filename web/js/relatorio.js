@@ -291,8 +291,13 @@
         const linha = h('div', { class: 'rel-ant s-' + sit },
           h('div', { class: 'rel-ant-sit' }, Historico.NOME_SITUACAO[sit] + ref),
           h('div', null,
-            h('div', { class: 'rel-ref' }, `${p.tipo === 'nc' ? 'Pergunta ' + p.n + ' · ' + p.secao : 'Observação geral'}${p.area ? ' · ' + p.area : ''}`),
-            h('div', null, p.descricao)));
+            h('div', { class: 'rel-ref' }, `${Historico.referencia(p)}${p.area ? ' · ' + p.area : ''}`),
+            h('div', null, p.descricao),
+            (() => {
+              // Prazo do plano de ação combinado na visita anterior (vencido = já tinha passado nesta visita).
+              const pz = Historico.prazo(p, v.data);
+              return pz ? h('div', { class: 'rel-prazo' + (pz.vencido && sit !== 'resolvida' ? ' vencido' : '') }, pz.vencido && sit === 'resolvida' ? pz.texto.replace(' (vencido)', '') : pz.texto) : null;
+            })()));
         if (i === 0) add(...tit, linha); else add(linha);
       });
     }

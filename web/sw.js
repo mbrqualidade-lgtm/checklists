@@ -1,10 +1,10 @@
 /* Guarda os arquivos do app no aparelho para ele abrir sem internet.
  * TROCAR a VERSAO sempre que publicar uma mudança, para os aparelhos pegarem a nova. */
-const VERSAO = 'checklists-2026-11-27-18';
+const VERSAO = 'checklists-2026-11-27-19';
 const ARQUIVOS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/relatorio.css',
   'js/config.js', 'js/util.js', 'js/nota.js', 'js/db.js', 'js/servidor.js', 'js/dados.js', 'js/sinc.js', 'js/fotos.js', 'js/historico.js', 'js/app.js',
-  'js/telas.js', 'js/visita.js', 'js/cadastros.js', 'js/pdf.js', 'js/relatorio.js', 'js/ajuda.js', 'js/iniciar.js',
+  'js/telas.js', 'js/visita.js', 'js/cadastros.js', 'js/editor-modelo.js', 'js/evolucao.js', 'js/copia.js', 'js/pdf.js', 'js/relatorio.js', 'js/ajuda.js', 'js/iniciar.js',
   'icones/icone-192.png', 'icones/icone-512.png',
 ];
 

@@ -113,3 +113,5 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 .rel-ant.s-persiste .rel-ant-sit { color: #c0392b; }
 .rel-ant.s-resolvida .rel-ant-sit { color: #2e7d4f; }
 .rel-ant.s-nao_verificada .rel-ant-sit { color: #6b6b70; }
+.rel-prazo { font-size: 11px; color: #6b6b70; margin-top: 2px; }
+.rel-prazo.vencido { color: #c0392b; font-weight: bold; }

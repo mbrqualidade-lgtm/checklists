@@ -152,8 +152,8 @@
 
   /* ---------- tela ---------- */
   App.registrar('cadastros', async (aba = 'unidades') => {
-    const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários']];
-    const conteudo = aba === 'modelos' ? await telaModelos() : aba === 'usuarios' ? await telaUsuarios() : await telaUnidades();
+    const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários'], ['copia', 'Cópia de segurança']];
+    const conteudo = aba === 'modelos' ? await telaModelos() : aba === 'usuarios' ? await telaUsuarios() : aba === 'copia' ? await Copia.tela() : await telaUnidades();
     return h('div', { class: 'pagina' },
       h('h1', null, 'Cadastros'),
       h('div', { class: 'abas', role: 'tablist' }, abas.map(([id, nome]) =>
@@ -220,19 +220,25 @@
       } catch (ex) { U.aviso('Não foi possível importar: ' + ex.message, 'erro'); }
     } });
     return h('div', null,
-      h('p', { class: 'dica' }, 'Os modelos de checklist são preparados a partir da planilha revisada e importados aqui. Avaliações já começadas guardam a versão com que foram abertas.'),
-      h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => arquivo.click() }, 'Importar modelo (.json)'), arquivo),
+      h('p', { class: 'dica' }, 'Edite as perguntas, os pesos e as seções aqui mesmo ("Editar"), ou crie um checklist novo. Avaliações já começadas guardam a versão com que foram abertas.'),
+      h('div', { class: 'botoes' },
+        h('button', { class: 'btn primario', onclick: () => App.ir('#/modelo/novo') }, '＋ Novo checklist'),
+        h('button', { class: 'btn secundario', onclick: () => arquivo.click() }, 'Importar arquivo (.json)'), arquivo),
       mods.length ? h('div', { class: 'lista' }, mods.map((m) => {
         const itens = m.secoes.reduce((a, s) => a + s.itens.length, 0);
         return h('div', { class: 'cartao linha-cad' + (m.ativo === false ? ' inativo' : '') },
           h('div', null,
             h('strong', null, m.nome), m.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null,
             h('small', null, `${m.secoes.length} seções · ${itens} perguntas${Nota.temPeso(m) ? ' · nota com e sem peso' : ''}${m.versao ? ' · ' + m.versao : ''}`)),
-          h('button', { class: 'link', onclick: async () => {
-            m.ativo = m.ativo === false;
-            await Dados.salvar('modelos', m);
-            App.mostrar();
-          } }, m.ativo === false ? 'Reativar' : 'Desativar'));
+          h('div', { class: 'acoes-modelo' },
+            h('button', { class: 'btn secundario pequeno', onclick: () => App.ir(`#/modelo/${encodeURIComponent(m.id)}`) }, 'Editar'),
+            h('button', { class: 'link', onclick: () => EditorModelo.duplicar(m) }, 'Duplicar'),
+            h('button', { class: 'link', onclick: () => EditorModelo.baixar(m) }, 'Baixar'),
+            h('button', { class: 'link', onclick: async () => {
+              m.ativo = m.ativo === false;
+              await Dados.salvar('modelos', m);
+              App.mostrar();
+            } }, m.ativo === false ? 'Reativar' : 'Desativar')));
       })) : h('p', { class: 'vazio' }, 'Nenhum modelo importado.'));
   }
 
