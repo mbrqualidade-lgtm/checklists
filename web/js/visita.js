@@ -272,7 +272,7 @@
           h('span', null, 'Descrição da não conformidade', h('span', { class: 'obrig' }, ' *')),
           h('textarea', { rows: 3, placeholder: 'O que foi visto e onde. Ex.: pia de mãos sem papel toalha na área de manipulação.',
             oninput: (e) => { r().descricao = e.target.value; gravar(); if (e.target.value.trim()) { e.target.closest('.item').classList.remove('pendente'); atualizarPendencias(); } } }, x.descricao || '')),
-        Fotos.galeria(v.id, (r().fotos = r().fotos || []), true, gravarJa),
+        Fotos.galeria(v.id, (r().fotos = r().fotos || []), true, gravarJa, (v.marcas_fotos = v.marcas_fotos || {})),
         areas.length ? Telas.campo('Área / local', h('select', { onchange: (e) => { r().area = e.target.value; gravar(); } },
           h('option', { value: '' }, '— escolha a área —'),
           areas.map((a) => h('option', { value: a, selected: x.area === a }, a)))) : null,
@@ -392,7 +392,7 @@
             o.descricao = e.target.value; gravar();
             if (e.target.value.trim()) { e.target.closest('.obs').classList.remove('pendente'); atualizarPendencias(); }
           } }, o.descricao || '')),
-        Fotos.galeria(v.id, (o.fotos = o.fotos || []), true, gravarJa),
+        Fotos.galeria(v.id, (o.fotos = o.fotos || []), true, gravarJa, (v.marcas_fotos = v.marcas_fotos || {})),
         h('label', { class: 'campo' }, h('span', null, 'Recomendação / ação (opcional)'),
           h('textarea', { rows: 2, oninput: (e) => { o.acao = e.target.value; gravar(); } }, o.acao || '')),
         h('label', { class: 'opcao' },

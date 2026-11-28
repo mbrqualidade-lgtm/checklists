@@ -34,7 +34,7 @@ Abrir `http://localhost:8090/web/`. No primeiro acesso, criar o administrador; e
 
 ## Ainda não feito (próximas etapas)
 
-- Marcação nas fotos, anexos.
+- Anexos.
 - Envio do relatório por e-mail.
 - Sugestões de frases, painel por loja.
 - QR code da unidade.

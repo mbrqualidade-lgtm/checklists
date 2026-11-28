@@ -262,3 +262,16 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .lista-anteriores li { margin-bottom: .35rem; }
 .lista-anteriores .s-persiste strong { color: var(--vermelho); }
 .lista-anteriores .s-resolvida strong { color: var(--verde); }
+
+/* Marcação na foto */
+.foto-marcar { position: absolute; left: 2px; bottom: 2px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: .9rem; line-height: 1; cursor: pointer; }
+.foto-marcar.marcada { background: #e01e1e; }
+.marcar-fundo { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.9); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: .6rem; }
+.marcar-barra { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; }
+.marcar-barra button { border: 0; border-radius: 8px; padding: .55rem .8rem; font-weight: bold; font-size: .9rem; background: #fff; color: var(--texto); cursor: pointer; }
+.marcar-barra .marcar-btn.sel { background: #e01e1e; color: #fff; }
+.marcar-barra .marcar-acao { background: #4a4a4d; color: #fff; }
+.marcar-tela { max-width: 100%; max-height: calc(100vh - 190px); touch-action: none; cursor: crosshair; border-radius: 4px; }
+.marcar-dica { color: #fff; font-size: .8rem; opacity: .8; text-align: center; }
+.marcar-rodape { display: flex; gap: .6rem; }
+.foto-fundo .botoes { margin: 0; }

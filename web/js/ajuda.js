@@ -41,6 +41,8 @@
       'Na não conformidade e na observação geral: "📷 Câmera" abre a câmera para tirar a foto na hora; "🖼 Galeria" escolhe fotos já tiradas (várias de uma vez). Pode pôr quantas fotos quiser.',
       'O app reduz a foto antes de guardar, para não pesar no celular nem demorar para enviar.',
       'Toque na miniatura para ver grande; o "×" tira a foto da avaliação.',
+      'Marcar na foto: toque no lápis (✎) no canto da miniatura, ou abra a foto e toque em "✎ Marcar na foto". Escolha Círculo, Retângulo ou Seta e arraste o dedo sobre o problema. "Desfazer" tira a última marca; "Limpar" tira todas. Toque em "Aplicar".',
+      'A foto marcada é a que sai no relatório. O lápis fica vermelho nas fotos marcadas. Dá para abrir de novo e corrigir as marcas; se aplicar sem nenhuma marca, volta a foto original. A original também fica guardada no Drive.',
       'Sem internet, a foto fica guardada no aparelho e é enviada depois, junto com as respostas. As fotos vão para a pasta "Checklists - fotos" no Google Drive do administrador, uma pasta por avaliação.',
     ] },
     { titulo: 'Observações gerais', blocos: [

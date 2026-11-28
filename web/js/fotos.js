@@ -112,19 +112,115 @@
     return (await pendentes(s)).length;
   }
 
+  /* ---------- marcação na foto (círculo, retângulo, seta) ----------
+   * Mesmo jeito do editor do relatório de auditoria do Marcelo: traço vermelho com contorno branco.
+   * Ao aplicar, nasce uma CÓPIA marcada (ID novo, enviada como foto nova); a original fica guardada
+   * (também vai ao Drive) e as marcas ficam na avaliação (`marcas_fotos`), para poder corrigir depois. */
+  function desenharMarcas(cx, img, marcas, W, H) {
+    cx.drawImage(img, 0, 0, W, H);
+    const lw = Math.max(4, W / 200);
+    for (const m of marcas) {
+      const x0 = m.x0 * W, y0 = m.y0 * H, x1 = m.x1 * W, y1 = m.y1 * H;
+      for (const [cor, larg] of [['#fff', lw * 2.2], ['#e01e1e', lw]]) {
+        cx.strokeStyle = cor; cx.fillStyle = cor; cx.lineWidth = larg; cx.lineJoin = 'round'; cx.lineCap = 'round';
+        cx.beginPath();
+        if (m.t === 'elipse') { cx.ellipse((x0 + x1) / 2, (y0 + y1) / 2, Math.abs(x1 - x0) / 2 || 1, Math.abs(y1 - y0) / 2 || 1, 0, 0, Math.PI * 2); cx.stroke(); }
+        else if (m.t === 'ret') cx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+        else {
+          const a = Math.atan2(y1 - y0, x1 - x0), pt = lw * 5;
+          cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+          cx.beginPath(); cx.moveTo(x1, y1);
+          cx.lineTo(x1 - pt * Math.cos(a - 0.45), y1 - pt * Math.sin(a - 0.45));
+          cx.lineTo(x1 - pt * Math.cos(a + 0.45), y1 - pt * Math.sin(a + 0.45));
+          cx.closePath(); cx.fill(); cx.stroke();
+        }
+      }
+    }
+  }
+
+  /* Abre o editor. Devolve { marcas, blob } ao aplicar (blob null = sem marcas) ou null ao cancelar. */
+  function editor(urlOriginal, marcasIniciais) {
+    return new Promise((fim) => {
+      const img = new Image();
+      const tela = h('canvas', { class: 'marcar-tela', 'aria-label': 'Foto: arraste para marcar' });
+      const cx = tela.getContext('2d');
+      let marcas = JSON.parse(JSON.stringify(marcasIniciais || []));
+      let atual = null, ferramenta = 'elipse';
+      const redesenhar = () => desenharMarcas(cx, img, atual ? [...marcas, atual] : marcas, tela.width, tela.height);
+      const pos = (e) => { const r = tela.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+      tela.addEventListener('pointerdown', (e) => { tela.setPointerCapture(e.pointerId); const [x, y] = pos(e); atual = { t: ferramenta, x0: x, y0: y, x1: x, y1: y }; e.preventDefault(); });
+      tela.addEventListener('pointermove', (e) => { if (!atual) return; const [x, y] = pos(e); atual.x1 = x; atual.y1 = y; redesenhar(); });
+      const soltar = () => { if (!atual) return; const m = atual; atual = null; if (Math.hypot(m.x1 - m.x0, m.y1 - m.y0) > 0.02) marcas.push(m); redesenhar(); };
+      tela.addEventListener('pointerup', soltar);
+      tela.addEventListener('pointercancel', soltar);
+      const ferramentas = [['elipse', '\u25EF Círculo'], ['ret', '\u25AD Retângulo'], ['seta', '\u2192 Seta']].map(([t, rotulo]) =>
+        h('button', { type: 'button', class: 'marcar-btn' + (t === ferramenta ? ' sel' : ''), onclick: (e) => {
+          ferramenta = t; barra.querySelectorAll('.marcar-btn').forEach((b) => b.classList.toggle('sel', b === e.currentTarget));
+        } }, rotulo));
+      const fechar = (r) => { fundo.remove(); document.removeEventListener('keydown', tecla); fim(r); };
+      const tecla = (e) => { if (e.key === 'Escape') fechar(null); };
+      const barra = h('div', { class: 'marcar-barra' }, ...ferramentas,
+        h('button', { type: 'button', class: 'marcar-acao', onclick: () => { marcas.pop(); redesenhar(); } }, 'Desfazer'),
+        h('button', { type: 'button', class: 'marcar-acao', onclick: () => { marcas = []; redesenhar(); } }, 'Limpar'));
+      const fundo = h('div', { class: 'marcar-fundo' }, barra, tela,
+        h('div', { class: 'marcar-dica' }, 'Escolha a forma e arraste o dedo sobre a foto para destacar o problema.'),
+        h('div', { class: 'marcar-rodape' },
+          h('button', { type: 'button', class: 'btn secundario', onclick: () => fechar(null) }, 'Cancelar'),
+          h('button', { type: 'button', class: 'btn ouro', onclick: () => {
+            if (!marcas.length) { fechar({ marcas: [], blob: null }); return; }
+            atual = null; redesenhar();
+            tela.toBlob((b) => fechar({ marcas, blob: b || 'erro' }), 'image/jpeg', 0.8);
+          } }, 'Aplicar')));
+      document.addEventListener('keydown', tecla);
+      img.onload = () => { tela.width = img.naturalWidth; tela.height = img.naturalHeight; document.body.appendChild(fundo); redesenhar(); };
+      img.onerror = () => { U.aviso('Não foi possível abrir a foto para marcar.', 'erro'); fim(null); };
+      img.src = urlOriginal;
+    });
+  }
+
+  /* Marca a foto `id` da lista. mapa = avaliação.marcas_fotos (id da cópia -> { orig, marcas }). Devolve true se mudou. */
+  async function marcar(visitaId, lista, id, mapa) {
+    const info = mapa[id] || null;
+    const orig = info ? info.orig : id;
+    const u = await endereco(orig);
+    if (!u) { U.aviso('A foto original ainda não está disponível neste aparelho.', 'erro'); return false; }
+    const r = await editor(u, info ? info.marcas : []);
+    if (!r) return false;
+    if (r.blob === 'erro') throw new Error('Não foi possível salvar a foto marcada.');
+    const k = lista.indexOf(id);
+    if (k < 0) return false;
+    if (!r.blob) { // sem marcas: volta a foto original
+      if (!info) return false;
+      lista[k] = orig;
+    } else {
+      const s = Dados.sessao();
+      const nova = { id: U.uuid(), visita_id: visitaId, blob: r.blob, tipo: 'image/jpeg', enviada: false, erro: null,
+        login: (s && s.login) || '', criada: new Date().toISOString(), marcada_de: orig };
+      await DB.gravar('fotos', nova);
+      lista[k] = nova.id;
+      mapa[nova.id] = { orig, marcas: r.marcas };
+      if (Servidor.ativo()) Sinc.agendar();
+    }
+    if (info) { delete mapa[id]; await remover(id); } // a cópia marcada anterior não serve mais
+    return true;
+  }
+
   /* ---------- tela ---------- */
-  function ver(id) {
+  function ver(id, aoMarcar) {
     const img = h('img', { class: 'foto-grande', alt: 'Foto' });
     const fundo = h('div', { class: 'modal-fundo foto-fundo', onclick: () => fundo.remove() }, img,
-      h('button', { class: 'btn secundario fechar-foto', onclick: () => fundo.remove() }, 'Fechar'));
+      h('div', { class: 'botoes' },
+        aoMarcar ? h('button', { class: 'btn ouro', onclick: (e) => { e.stopPropagation(); fundo.remove(); aoMarcar(id); } }, '\u270E Marcar na foto') : null,
+        h('button', { class: 'btn secundario fechar-foto', onclick: () => fundo.remove() }, 'Fechar')));
     document.body.appendChild(fundo);
     endereco(id).then((u) => { if (u) img.src = u; else img.replaceWith(h('p', { class: 'foto-falta' }, 'Foto ainda não disponível neste aparelho.')); });
   }
 
-  function miniatura(id, aoRemover) {
+  function miniatura(id, aoRemover, aoMarcar, marcada) {
     const img = h('img', { alt: 'Foto', loading: 'lazy' });
     const caixa = h('div', { class: 'foto-mini' },
-      h('button', { class: 'foto-abrir', type: 'button', title: 'Ver foto', onclick: () => ver(id) }, img),
+      h('button', { class: 'foto-abrir', type: 'button', title: 'Ver foto', onclick: () => ver(id, aoMarcar) }, img),
+      aoMarcar ? h('button', { class: 'foto-marcar' + (marcada ? ' marcada' : ''), type: 'button', title: 'Marcar na foto', 'aria-label': 'Marcar na foto', onclick: () => aoMarcar(id) }, '\u270E') : null,
       aoRemover ? h('button', { class: 'foto-remover', type: 'button', title: 'Remover foto', 'aria-label': 'Remover foto', onclick: async () => {
         if (!(await U.confirmar('Remover esta foto?', null, 'Remover', true))) return;
         await remover(id);
@@ -135,7 +231,11 @@
   }
 
   /* Galeria de um item. lista = array de IDs (alterado aqui); aoMudar() grava a avaliação. */
-  function galeria(visitaId, lista, editavel, aoMudar) {
+  function galeria(visitaId, lista, editavel, aoMudar, mapaMarcas) {
+    const aoMarcar = editavel && mapaMarcas ? async (id) => {
+      try { if (await marcar(visitaId, lista, id, mapaMarcas)) { await aoMudar(); desenhar(); } }
+      catch (e) { U.aviso(e.message, 'erro'); }
+    } : null;
     const caixa = h('div', { class: 'fotos' });
     // Dois campos: com "capture" o celular abre a câmera direto; sem ele, abre a galeria.
     const aoEscolher = async (e) => {
@@ -152,7 +252,8 @@
     const galeriaArq = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: aoEscolher });
     function desenhar() {
       caixa.replaceChildren(
-        ...lista.map((id) => miniatura(id, editavel ? (x) => { lista.splice(lista.indexOf(x), 1); aoMudar(); desenhar(); } : null)),
+        ...lista.map((id) => miniatura(id, editavel ? (x) => { lista.splice(lista.indexOf(x), 1); if (mapaMarcas) delete mapaMarcas[x]; aoMudar(); desenhar(); } : null,
+          aoMarcar, !!(mapaMarcas && mapaMarcas[id]))),
         editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => camera.click() }, '📷 Câmera') : null,
         editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => galeriaArq.click() }, '🖼 Galeria') : null,
         camera, galeriaArq);
@@ -161,5 +262,5 @@
     return caixa;
   }
 
-  raiz.Fotos = { adicionar, remover, endereco, enviarPendentes, pendentes, galeria, miniatura, reduzir };
+  raiz.Fotos = { adicionar, remover, endereco, enviarPendentes, pendentes, galeria, miniatura, reduzir, marcar };
 })(this);
