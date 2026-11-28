@@ -32,9 +32,9 @@ python -I -m http.server 8090 --bind 127.0.0.1
 
 Abrir `http://localhost:8090/web/`. No primeiro acesso, criar o administrador; em Início, "Carregar exemplo do O Pão" (só funciona no computador). No localhost o modo offline fica desligado para as mudanças aparecerem na hora (`?offline=1` liga).
 
-## Ainda não feito (próximas etapas)
+## Ideias não feitas (só se o Marcelo pedir)
 
 - Anexos.
-- Envio do relatório por e-mail.
 - Sugestões de frases, painel por loja.
 - QR code da unidade.
+- Dispensados em 27/11/2026: ajuda por pergunta, envio automático por e-mail pelo servidor, logo/assinatura do Marcelo no relatório.
