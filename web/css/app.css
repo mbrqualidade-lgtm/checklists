@@ -275,6 +275,14 @@ body[data-tela=visita] #conteudo { padding-top: 0; }
 .marcar-dica { color: #fff; font-size: .8rem; opacity: .8; text-align: center; }
 .marcar-rodape { display: flex; gap: .6rem; }
 .foto-fundo .botoes { margin: 0; }
+.camera-fundo { position: fixed; inset: 0; z-index: 130; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: .6rem .6rem calc(.6rem + env(safe-area-inset-bottom)); }
+.camera-video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.camera-video.piscar { opacity: .25; }
+.camera-estado { min-height: 1.4em; text-align: center; max-width: 32rem; }
+.camera-botoes { display: flex; gap: .6rem; width: 100%; max-width: 32rem; }
+.camera-botoes .btn { flex: 1; }
+.camera-botoes .camera-disparo { flex: 2; }
+.camera-outra { background: none; border: 0; color: #ddd; text-decoration: underline; padding: .4rem; cursor: pointer; }
 .cab-botoes { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; }
 .link.pequeno { font-size: .8rem; }
 

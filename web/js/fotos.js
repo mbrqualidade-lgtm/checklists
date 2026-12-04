@@ -26,21 +26,31 @@
     });
   }
 
-  async function reduzir(arquivo) {
-    const img = await carregarImagem(arquivo);
-    const w = img.width, alt = img.height;
+  /* Desenha a imagem (ou o quadro da câmera) já no tamanho final e devolve o JPEG. */
+  function paraJpeg(origem, w, alt) {
     const f = Math.min(1, LADO_MAX / Math.max(w, alt));
     const c = document.createElement('canvas');
     c.width = Math.round(w * f);
     c.height = Math.round(alt * f);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    if (img.close) img.close();
-    return new Promise((ok, erro) => c.toBlob((b) => (b ? ok(b) : erro(new Error('Não foi possível reduzir a foto.'))), 'image/jpeg', QUALIDADE));
+    c.getContext('2d').drawImage(origem, 0, 0, c.width, c.height);
+    return new Promise((ok, erro) => c.toBlob((b) => {
+      c.width = c.height = 1; // libera memória no celular
+      if (b) ok(b); else erro(new Error('Não foi possível reduzir a foto.'));
+    }, 'image/jpeg', QUALIDADE));
+  }
+
+  async function reduzir(arquivo) {
+    const img = await carregarImagem(arquivo);
+    try { return await paraJpeg(img, img.width, img.height); }
+    finally { if (img.close) img.close(); }
   }
 
   /* ---------- guardar ---------- */
   async function adicionar(visitaId, arquivo) {
-    const blob = await reduzir(arquivo);
+    return guardar(visitaId, await reduzir(arquivo));
+  }
+
+  async function guardar(visitaId, blob) {
     const s = Dados.sessao();
     const foto = { id: U.uuid(), visita_id: visitaId, blob, tipo: 'image/jpeg', enviada: false, erro: null, login: (s && s.login) || '', criada: new Date().toISOString() };
     await DB.gravar('fotos', foto);
@@ -205,6 +215,70 @@
     return true;
   }
 
+  /* ---------- câmera dentro do app ----------
+   * Abrir o aplicativo de câmera do celular fazia o Android ficar sem memória e a foto se perdia
+   * ("Devido à insuficiência de memória...", Galaxy M35, 04/12/2026). Aqui a imagem vem direto da
+   * câmera para a página, sem sair do navegador. aoTirar(blob) guarda cada foto na hora.
+   * peloCelular() é a saída de emergência: o aplicativo de câmera do aparelho. */
+  const temCamera = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+  function camera(aoTirar, peloCelular) {
+    let fluxo = null, fechada = false, tiradas = 0;
+    const video = h('video', { class: 'camera-video' });
+    video.muted = true;
+    video.playsInline = true;
+    const estado = h('div', { class: 'camera-estado', role: 'status' }, 'Abrindo a câmera…');
+    const parar = () => { if (fluxo) fluxo.getTracks().forEach((t) => t.stop()); fluxo = null; video.srcObject = null; };
+    const fechar = () => {
+      fechada = true;
+      parar();
+      fundo.remove();
+      window.removeEventListener('hashchange', fechar);
+      document.removeEventListener('visibilitychange', aoEsconder);
+      document.removeEventListener('keydown', tecla);
+    };
+    // Trocou de aplicativo ou bloqueou a tela: desliga a câmera.
+    const aoEsconder = () => { if (document.hidden) fechar(); };
+    const tecla = (e) => { if (e.key === 'Escape') fechar(); };
+    const disparo = h('button', { class: 'btn ouro camera-disparo', type: 'button', disabled: true, onclick: async () => {
+      disparo.disabled = true;
+      try {
+        await aoTirar(await paraJpeg(video, video.videoWidth, video.videoHeight));
+        tiradas++;
+        estado.textContent = `✓ ${tiradas} ${tiradas === 1 ? 'foto guardada' : 'fotos guardadas'}`;
+        video.classList.add('piscar');
+        setTimeout(() => video.classList.remove('piscar'), 200);
+      } catch (e) { estado.textContent = 'Não foi possível guardar a foto: ' + e.message; }
+      disparo.disabled = !fluxo;
+    } }, '📷 Tirar foto');
+    const outra = h('button', { class: 'camera-outra', type: 'button', onclick: () => { fechar(); peloCelular(); } }, 'Usar a câmera do celular');
+    const fundo = h('div', { class: 'camera-fundo', role: 'dialog', 'aria-label': 'Câmera' }, video, estado,
+      h('div', { class: 'camera-botoes' }, h('button', { class: 'btn secundario', type: 'button', onclick: fechar }, 'Concluir'), disparo),
+      outra);
+    document.body.appendChild(fundo);
+    window.addEventListener('hashchange', fechar);
+    document.addEventListener('visibilitychange', aoEsconder);
+    document.addEventListener('keydown', tecla);
+
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } })
+      .then(async (s) => {
+        fluxo = s;
+        if (fechada) { parar(); return; } // fechou antes de a câmera responder
+        video.srcObject = s;
+        await video.play();
+        estado.textContent = '';
+        disparo.disabled = false;
+      })
+      .catch((e) => {
+        if (fechada) { parar(); return; }
+        console.error(e);
+        parar();
+        estado.textContent = e && e.name === 'NotAllowedError'
+          ? 'A câmera está bloqueada para este app. Libere em: cadeado ou ícone ao lado do endereço > Permissões > Câmera.'
+          : 'Não foi possível abrir a câmera aqui. Toque em "Usar a câmera do celular".';
+      });
+  }
+
   /* ---------- tela ---------- */
   function ver(id, aoMarcar) {
     const img = h('img', { class: 'foto-grande', alt: 'Foto' });
@@ -237,7 +311,7 @@
       catch (e) { U.aviso(e.message, 'erro'); }
     } : null;
     const caixa = h('div', { class: 'fotos' });
-    // Dois campos: com "capture" o celular abre a câmera direto; sem ele, abre a galeria.
+    // "Câmera" abre a câmera dentro do app; o campo com "capture" (câmera do celular) fica de reserva.
     const aoEscolher = async (e) => {
       const arquivos = [...e.target.files];
       e.target.value = '';
@@ -248,15 +322,23 @@
       await aoMudar();
       desenhar();
     };
-    const camera = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: aoEscolher });
+    const cameraArq = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: aoEscolher });
+    const abrirCamera = () => {
+      if (!temCamera()) { cameraArq.click(); return; }
+      camera(async (blob) => {
+        lista.push(await guardar(visitaId, blob));
+        await aoMudar();
+        desenhar();
+      }, () => cameraArq.click());
+    };
     const galeriaArq = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: aoEscolher });
     function desenhar() {
       caixa.replaceChildren(
         ...lista.map((id) => miniatura(id, editavel ? (x) => { lista.splice(lista.indexOf(x), 1); if (mapaMarcas) delete mapaMarcas[x]; aoMudar(); desenhar(); } : null,
           aoMarcar, !!(mapaMarcas && mapaMarcas[id]))),
-        editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => camera.click() }, '📷 Câmera') : null,
+        editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: abrirCamera }, '📷 Câmera') : null,
         editavel ? h('button', { class: 'btn secundario pequeno foto-add', type: 'button', onclick: () => galeriaArq.click() }, '🖼 Galeria') : null,
-        camera, galeriaArq);
+        cameraArq, galeriaArq);
     }
     desenhar();
     return caixa;

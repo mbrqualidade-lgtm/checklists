@@ -42,7 +42,9 @@
       'Se o ponto tinha plano de ação, aparece o prazo e o responsável. Prazo que já tinha passado na data desta visita aparece em vermelho como "prazo vencido", e um aviso no alto da página diz quantos são.',
     ] },
     { titulo: 'Fotos', blocos: [
-      'Na não conformidade e na observação geral: "📷 Câmera" abre a câmera para tirar a foto na hora; "🖼 Galeria" escolhe fotos já tiradas (várias de uma vez). Pode pôr quantas fotos quiser.',
+      'Na não conformidade e na observação geral: "📷 Câmera" abre a câmera dentro do app para tirar a foto na hora; "🖼 Galeria" escolhe fotos já tiradas (várias de uma vez). Pode pôr quantas fotos quiser.',
+      'Na câmera, toque em "Tirar foto" quantas vezes precisar (cada foto é guardada na hora) e depois em "Concluir". Na primeira vez o celular pede permissão para usar a câmera: toque em permitir.',
+      'Se precisar de zoom ou flash: toque em "Usar a câmera do celular". Se aparecer aviso de falta de memória, tire a foto pelo celular e anexe pela "Galeria".',
       'O app reduz a foto antes de guardar, para não pesar no celular nem demorar para enviar.',
       'Toque na miniatura para ver grande; o "×" tira a foto da avaliação.',
       'Marcar na foto: toque no lápis (✎) no canto da miniatura, ou abra a foto e toque em "✎ Marcar na foto". Escolha Círculo, Retângulo ou Seta e arraste o dedo sobre o problema. "Desfazer" tira a última marca; "Limpar" tira todas. Toque em "Aplicar".',
