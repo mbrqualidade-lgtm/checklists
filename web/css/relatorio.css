@@ -86,6 +86,7 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 .rel-descritivo { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; padding: 5px 0 0; }
 .rel-descritivo b { flex: none; width: 40px; color: var(--grafite); }
 .rel-descritivo span { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.rel-descritivo .rel-reinc { font-style: normal; margin-top: 2px; }
 .rel-assinaturas { display: flex; gap: 48px; margin-top: 40px; }
 .rel-assin { width: 300px; }
 .rel-assin .img { height: 70px; display: flex; align-items: flex-end; }

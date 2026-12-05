@@ -344,7 +344,8 @@
         const area = h('h3', { class: 'rel-area' }, g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA');
         g.itens.forEach((x, k) => {
           const linha = h('div', { class: 'rel-descritivo' },
-            h('b', null, x.tipo === 'nc' ? x.item.n : '•'), h('span', null, String(x.descricao || '').trim()));
+            h('b', null, x.tipo === 'nc' ? x.item.n : '•'), h('span', null, String(x.descricao || '').trim(),
+              x.reincidente ? [h('br'), h('em', { class: 'rel-reinc' }, Historico.textoReincidente(x.reincidente))] : null));
           add(...(tit ? [tit] : []), ...(k === 0 ? [area] : []), linha);
           tit = null;
         });
