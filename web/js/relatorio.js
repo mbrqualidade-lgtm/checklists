@@ -92,7 +92,9 @@
     const tituloAntes = document.title;
     document.title = titulo; // vira o nome sugerido do PDF
     document.body.classList.add('modo-relatorio');
-    const ajustar = () => { paginas.style.zoom = Math.min(1, (window.innerWidth - 16) / LARG); };
+    // clientWidth e não innerWidth: no celular o innerWidth cresce quando a página passa da tela, a escala
+    // saía grande demais e o relatório ficava cortado de um lado (05/12/2026).
+    const ajustar = () => { paginas.style.zoom = Math.min(1, (document.documentElement.clientWidth - 16) / LARG); };
     const sair = () => {
       document.body.classList.remove('modo-relatorio');
       document.title = tituloAntes;
