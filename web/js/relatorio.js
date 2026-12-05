@@ -1,5 +1,5 @@
 /* Relatório da avaliação em páginas A4, no layout do relatório de auditoria do Marcelo
- * (capa com faixa, cabeçalho com logo e "Página X de Y", pontos numerados por área com fotos).
+ * (capa com faixa, cabeçalho com logo e "Página X de Y", relatório descritivo por área com fotos).
  * O PDF é montado pelo próprio app (web/js/pdf.js): cada página vira uma imagem numa página A4.
  * Nada é enviado a outro serviço; as fotos vêm do aparelho (ou são baixadas do servidor, se faltarem). */
 (function () {
@@ -7,7 +7,6 @@
   const { h } = U;
 
   const LARG = 794, ALT = 1123; // A4 em pixels de tela (96 por polegada)
-  const ROTULO_PESO = { 1: 'Leve', 2: 'Moderado', 4: 'Grave', 8: 'Gravíssimo' };
 
   function dataLonga(iso) {
     const d = new Date(String(iso).slice(0, 10) + 'T12:00:00Z');
@@ -234,28 +233,26 @@
           v.modelo.trava ? ` Com item grave não conforme, a classificação fica no máximo em ${v.modelo.trava.classificacao_maxima} (a nota em % não muda)${algumaTravada ? '; marcado com *' : ''}.` : ''));
     }
 
-    /* Um ponto vira várias peças (texto + fileiras de fotos) para a página poder quebrar entre elas. */
-    function pecasDoPonto(x, numero) {
-      const linhas = [];
-      if (x.reincidente) linhas.push(h('div', { class: 'rel-reinc' }, Historico.textoReincidente(x.reincidente)));
-      if (x.tipo === 'nc') {
-        const peso = Nota.temPeso(v.modelo) && ROTULO_PESO[x.item.peso] ? ` · ${ROTULO_PESO[x.item.peso]}` : '';
-        linhas.push(h('div', { class: 'rel-ref' }, `Pergunta ${x.item.n} · ${x.secao.nome}${peso}`),
-          h('div', { class: 'rel-pergunta' }, x.item.texto));
-      }
-      if (x.acao) linhas.push(h('div', { class: 'rel-extra' }, h('strong', null, x.tipo === 'nc' ? 'Ação corretiva: ' : 'Recomendação: '), x.acao));
-      if (x.plano) linhas.push(h('div', { class: 'rel-extra' }, h('strong', null, 'Plano de ação: '),
-        [x.plano.responsavel ? 'responsável ' + x.plano.responsavel : null, x.plano.prazo ? 'prazo ' + U.data(x.plano.prazo) : null].filter(Boolean).join(', ') || 'aberto'));
-      if (x.comentario) linhas.push(h('div', { class: 'rel-extra' }, h('strong', null, 'Comentário: '), x.comentario));
-      const texto = h('div', { class: 'rel-ponto' },
-        h('div', { class: 'rel-num' }, String(numero).padStart(2, '0')),
-        h('div', { class: 'rel-tx' }, h('div', { class: 'rel-desc' }, x.descricao), ...linhas));
+    /* Um ponto vira várias peças (linha + fileiras de fotos) para a página poder quebrar entre elas.
+     * Linha no formato do descritivo do relatório de auditoria: selo, texto justificado e traço embaixo.
+     * NC leva o número da pergunta no selo; observação geral leva marcador. */
+    function pecasDoPonto(x) {
+      const extra = (rotulo, texto) => h('div', { class: 'rel-extra' }, h('strong', null, rotulo), texto);
+      const linha = h('div', { class: 'rel-linha-desc' },
+        h('div', { class: 'rel-num' }, x.tipo === 'nc' ? x.item.n : '•'),
+        h('div', { class: 'rel-tx' },
+          h('div', { class: 'rel-desc' }, String(x.descricao || '').trim()),
+          x.reincidente ? h('div', { class: 'rel-reinc' }, Historico.textoReincidente(x.reincidente)) : null,
+          x.acao ? extra(x.tipo === 'nc' ? 'Ação corretiva: ' : 'Recomendação: ', x.acao) : null,
+          x.plano ? extra('Plano de ação: ',
+            [x.plano.responsavel ? 'responsável ' + x.plano.responsavel : null, x.plano.prazo ? 'prazo ' + U.data(x.plano.prazo) : null].filter(Boolean).join(', ') || 'aberto') : null,
+          x.comentario ? extra('Comentário: ', x.comentario) : null));
       const fotos = x.fotos || [];
       const fileiras = [];
       const porFileira = Math.min(fotos.length, 3);
       for (let i = 0; i < fotos.length; i += porFileira)
         fileiras.push(h('div', { class: `rel-fotos n${porFileira}` }, fotos.slice(i, i + porFileira).map(foto)));
-      return [texto, ...fileiras];
+      return [linha, ...fileiras];
     }
 
     /* ---------- montagem das páginas ---------- */
@@ -277,39 +274,28 @@
       }
     }
 
-    function secaoPontos(titulo, lista, vazio, numeroInicial) {
-      let numero = numeroInicial;
-      const tit = h('h2', { class: 'rel-t' }, titulo);
-      if (!lista.length) { add(tit, h('p', { class: 'rel-vazio' }, vazio)); return numero; }
-      let primeiro = true;
+    /* Não conformidades e observações gerais numa parte só (pedido do Marcelo em 05/12/2026), no formato do
+     * relatório de auditoria: área como título e, em cada área, as linhas com as fotos logo abaixo. */
+    function secaoDescritiva() {
+      let tit = h('h2', { class: 'rel-t' }, 'Relatório descritivo');
+      const lista = ncs.concat(obs);
+      if (!lista.length) { add(tit, h('p', { class: 'rel-vazio' }, 'Nenhuma não conformidade ou observação geral.')); return; }
       for (const g of porArea(v, lista)) {
         const area = h('h3', { class: 'rel-area' }, g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA');
         g.itens.forEach((x, k) => {
-          numero++;
-          const [texto, ...fileiras] = pecasDoPonto(x, numero);
-          // Título (da seção e da área) nunca fica sozinho no fim da página: vai junto com o 1º ponto e a 1ª foto.
-          const cabeca = [];
-          if (primeiro) { cabeca.push(tit); primeiro = false; }
-          if (k === 0) cabeca.push(area);
-          add(...cabeca, texto, ...(fileiras.length ? [fileiras[0]] : []));
+          const [linha, ...fileiras] = pecasDoPonto(x);
+          // Título (da parte e da área) nunca fica sozinho no fim da página: vai junto com o 1º ponto e a 1ª foto.
+          add(...(tit ? [tit] : []), ...(k === 0 ? [area] : []), linha, ...fileiras.slice(0, 1));
+          tit = null;
           fileiras.slice(1).forEach((f) => add(f));
         });
       }
-      return numero;
     }
 
-    /* Pontos da visita anterior: situação de cada um (persiste aponta para o número do ponto neste relatório). */
-    function numeracao() {
-      const mapa = new Map();
-      let k = 0;
-      for (const g of porArea(v, ncs)) for (const x of g.itens) mapa.set('nc:' + x.item.n, ++k);
-      for (const g of porArea(v, obs)) for (const x of g.itens) mapa.set('obs:' + x.id, ++k);
-      return mapa;
-    }
+    /* Pontos da visita anterior: situação de cada um (NC que persiste aponta para o item no relatório descritivo). */
     function secaoAnteriores() {
       const lista = Historico.pontos(v);
       if (!lista.length) return;
-      const nums = numeracao();
       const cont = (s) => lista.filter((p) => (p.situacao || 'nao_verificada') === s).length;
       const tit = [h('h2', { class: 'rel-t' }, 'Acompanhamento da visita anterior'),
         h('p', { class: 'rel-nota-rodape' }, `Pontos da avaliação de ${U.data(v.anteriores.data)}: ` +
@@ -318,12 +304,7 @@
       const ordem = { persiste: 0, nao_verificada: 1, resolvida: 2 };
       [...lista].sort((a, b) => ordem[a.situacao || 'nao_verificada'] - ordem[b.situacao || 'nao_verificada']).forEach((p, i) => {
         const sit = p.situacao || 'nao_verificada';
-        let ref = '';
-        if (sit === 'persiste') {
-          const o = p.tipo === 'obs' ? obs.find((x) => x.reincidente && x.reincidente.chave === p.chave) : null;
-          const n = p.tipo === 'nc' ? nums.get('nc:' + p.n) : o ? nums.get('obs:' + o.id) : null;
-          if (n) ref = ` (ver nº ${String(n).padStart(2, '0')})`;
-        }
+        const ref = sit === 'persiste' && p.tipo === 'nc' && ncs.some((x) => x.item.n === p.n) ? ` (ver item ${p.n})` : '';
         const linha = h('div', { class: 'rel-ant s-' + sit },
           h('div', { class: 'rel-ant-sit' }, Historico.NOME_SITUACAO[sit] + ref),
           h('div', null,
@@ -338,27 +319,9 @@
       });
     }
 
-    /* Resumo só em texto antes das assinaturas (pedido do Marcelo em 05/12/2026): área como título e uma linha
-     * por problema, com a descrição escrita. NC leva o número da pergunta; observação geral leva marcador. */
-    function secaoDescritiva() {
-      let tit = h('h2', { class: 'rel-t' }, 'Relatório descritivo');
-      for (const g of porArea(v, ncs.concat(obs))) {
-        const area = h('h3', { class: 'rel-area' }, g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA');
-        g.itens.forEach((x, k) => {
-          const linha = h('div', { class: 'rel-descritivo' },
-            h('b', null, x.tipo === 'nc' ? x.item.n : '•'), h('span', null, String(x.descricao || '').trim(),
-              x.reincidente ? [h('br'), h('em', { class: 'rel-reinc' }, Historico.textoReincidente(x.reincidente))] : null));
-          add(...(tit ? [tit] : []), ...(k === 0 ? [area] : []), linha);
-          tit = null;
-        });
-      }
-    }
-
     novaPagina();
     add(tabelaSecoes());
     secaoAnteriores();
-    let n = secaoPontos('Não conformidades', ncs, 'Nenhuma não conformidade.', 0);
-    secaoPontos('Observações gerais', obs, 'Nenhuma observação geral.', n);
     secaoDescritiva();
     // Itens não avaliados NÃO saem no relatório (pedido do Marcelo em 27/11/2026); continuam na tela de resultado.
     const ass = v.assinatura || {};

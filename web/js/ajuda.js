@@ -37,7 +37,7 @@
       ['Persiste: o problema continua. A pergunta já vira Não conforme nesta avaliação, com a descrição e a área da visita anterior (mude o texto se algo mudou); a observação é copiada para as observações gerais. Sai no relatório marcado como REINCIDENTE.', 'Resolvida: o problema foi corrigido.', 'Não verificada: não deu para conferir. O ponto volta de novo na próxima visita.'],
       'Tocar de novo na mesma situação desmarca. O que ficar sem marcação vira "Não verificada" ao fechar.',
       'Se a pergunta for respondida como Conforme depois de marcar "Persiste", o ponto passa sozinho para "Resolvida".',
-      'No relatório entra a parte "Acompanhamento da visita anterior", com a situação de cada ponto; o que persiste aponta para o número do ponto no relatório.',
+      'No relatório entra a parte "Acompanhamento da visita anterior", com a situação de cada ponto; o que persiste e é não conformidade aponta para o número da pergunta no relatório descritivo.',
       'Observações positivas (ex.: "equipe atenciosa") também voltam: marque Resolvida ou Não verificada.',
       'Se o ponto tinha plano de ação, aparece o prazo e o responsável. Prazo que já tinha passado na data desta visita aparece em vermelho como "prazo vencido", e um aviso no alto da página diz quantos são.',
     ] },
@@ -78,7 +78,7 @@
     ] },
     { titulo: 'Relatório em PDF', blocos: [
       'Ao fechar a avaliação, a tela de resultado mostra o botão "Salvar e enviar relatório". Ele também aparece ao abrir uma avaliação fechada em Início. Com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia.',
-      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, depois o "Relatório descritivo" (só texto: cada área como título e uma linha por problema com a descrição que você escreveu; a não conformidade leva o número da pergunta e a observação geral um marcador; o que é reincidente leva o selo "REINCIDENTE · desde DD/MM/AAAA"), e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
+      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, o "Relatório descritivo" (as não conformidades e as observações gerais juntas, com cada área como título; cada linha traz o número da pergunta, ou um marcador na observação geral, a sua descrição, o selo "REINCIDENTE · desde DD/MM/AAAA" quando for o caso, a ação corretiva, o plano de ação e o comentário se preenchidos, e as fotos logo abaixo), e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
       'O app monta o PDF sozinho (leva alguns segundos; o andamento aparece no alto). Quando aparece "PDF pronto", os botões liberam.',
       '"Salvar PDF": o arquivo vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
       '"Enviar por WhatsApp ou e-mail" (celular): abre a lista do aparelho já com o PDF anexado. Escolha WhatsApp, e-mail, Google Drive etc. e a conversa ou o destinatário.',

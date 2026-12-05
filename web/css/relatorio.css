@@ -69,8 +69,13 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 .rel-tx { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
 .rel-desc { font-size: 14px; font-weight: bold; text-align: justify; }
 .rel-ref { font-size: 11px; font-weight: bold; color: var(--ouro-escuro); margin-top: 4px; }
-.rel-pergunta { font-size: 11.5px; color: var(--suave); }
 .rel-extra { margin-top: 3px; }
+/* Linha do Relatório descritivo (formato do final do relatório de auditoria) */
+.rel-linha-desc { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; margin-bottom: 8px; border-bottom: 1px solid var(--linha); }
+.rel-linha-desc .rel-num { height: 24px; border-radius: 4px; font-size: 12px; }
+.rel-linha-desc .rel-tx { overflow-wrap: anywhere; }
+.rel-linha-desc .rel-desc { font-size: 13px; font-weight: normal; white-space: pre-line; padding-top: 2px; }
+.rel-linha-desc .rel-extra { font-size: 12px; }
 .rel-fotos { display: grid; gap: 10px; margin: 0 0 10px 46px; }
 .rel-fotos.n1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .rel-fotos.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -83,10 +88,6 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 
 .rel-linha { display: flex; gap: 10px; font-size: 12.5px; line-height: 1.4; padding: 5px 0; border-bottom: 1px solid var(--linha); }
 .rel-linha b { flex: none; width: 36px; color: var(--grafite); }
-.rel-descritivo { display: flex; gap: 10px; font-size: 13px; line-height: 1.45; padding: 5px 0 0; }
-.rel-descritivo b { flex: none; width: 40px; color: var(--grafite); }
-.rel-descritivo span { flex: 1; min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.rel-descritivo .rel-reinc { font-style: normal; margin-top: 2px; }
 .rel-assinaturas { display: flex; gap: 48px; margin-top: 40px; }
 .rel-assin { width: 300px; }
 .rel-assin .img { height: 70px; display: flex; align-items: flex-end; }
