@@ -336,11 +336,27 @@
       });
     }
 
+    /* Resumo só em texto antes das assinaturas (pedido do Marcelo em 05/12/2026): área como título e uma linha
+     * por problema, com a descrição escrita. NC leva o número da pergunta; observação geral leva marcador. */
+    function secaoDescritiva() {
+      let tit = h('h2', { class: 'rel-t' }, 'Relatório descritivo');
+      for (const g of porArea(v, ncs.concat(obs))) {
+        const area = h('h3', { class: 'rel-area' }, g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA');
+        g.itens.forEach((x, k) => {
+          const linha = h('div', { class: 'rel-descritivo' },
+            h('b', null, x.tipo === 'nc' ? x.item.n : '•'), h('span', null, String(x.descricao || '').trim()));
+          add(...(tit ? [tit] : []), ...(k === 0 ? [area] : []), linha);
+          tit = null;
+        });
+      }
+    }
+
     novaPagina();
     add(tabelaSecoes());
     secaoAnteriores();
     let n = secaoPontos('Não conformidades', ncs, 'Nenhuma não conformidade.', 0);
     secaoPontos('Observações gerais', obs, 'Nenhuma observação geral.', n);
+    secaoDescritiva();
     // Itens não avaliados NÃO saem no relatório (pedido do Marcelo em 27/11/2026); continuam na tela de resultado.
     const ass = v.assinatura || {};
     const temResp = !!(ass.imagem || String(ass.nome || '').trim());

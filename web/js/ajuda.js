@@ -78,7 +78,7 @@
     ] },
     { titulo: 'Relatório em PDF', blocos: [
       'Ao fechar a avaliação, a tela de resultado mostra o botão "Salvar e enviar relatório". Ele também aparece ao abrir uma avaliação fechada em Início. Com a avaliação ainda aberta, o botão se chama "Prévia do relatório" e a capa avisa que é prévia.',
-      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
+      'O relatório tem: capa com o logo do estabelecimento e as duas notas (com e sem peso), a nota por seção, o acompanhamento dos pontos da visita anterior, as não conformidades e as observações gerais separadas por área e numeradas, com as fotos, depois o "Relatório descritivo" (só texto: cada área como título e uma linha por problema com a descrição que você escreveu; a não conformidade leva o número da pergunta e a observação geral um marcador), e no fim o nome de quem avaliou e a assinatura do responsável. Os itens não avaliados não saem no relatório.',
       'O app monta o PDF sozinho (leva alguns segundos; o andamento aparece no alto). Quando aparece "PDF pronto", os botões liberam.',
       '"Salvar PDF": o arquivo vai para a pasta Downloads. O nome já vem pronto (ex.: Relatório 27.11.26 O Pão Loja 01.pdf).',
       '"Enviar por WhatsApp ou e-mail" (celular): abre a lista do aparelho já com o PDF anexado. Escolha WhatsApp, e-mail, Google Drive etc. e a conversa ou o destinatário.',
