@@ -9,13 +9,20 @@
   const ESCALA = 2;               // nitidez: imagem com o dobro dos pixels
   const QUALIDADE = 0.85;
 
-  function paraDataUrl(blob) {
-    return new Promise((ok, erro) => {
-      const r = new FileReader();
-      r.onload = () => ok(r.result);
-      r.onerror = () => erro(r.error);
-      r.readAsDataURL(blob);
-    });
+  const FOTO_NO_PDF = 1200; // lado maior da foto dentro do PDF (px): nítida na página e leve na memória
+
+  /* Foto (endereço blob:) -> data:, já no tamanho do PDF. Desenha a imagem em vez de usar fetch():
+   * a regra de segurança da página (connect-src) não deixa buscar blob: ("Failed to fetch", 04/12/2026). */
+  async function paraDataUrl(src) {
+    const img = await carregarImagem(src);
+    const f = Math.min(1, FOTO_NO_PDF / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * f));
+    c.height = Math.max(1, Math.round(img.naturalHeight * f));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const dados = c.toDataURL('image/jpeg', QUALIDADE);
+    c.width = c.height = 1; // libera memória no celular
+    return dados;
   }
 
   /* Todo o CSS da página (dos arquivos do próprio app), para ir junto dentro da imagem. */
@@ -32,7 +39,7 @@
     for (const img of no.querySelectorAll('img')) {
       const src = img.getAttribute('src') || '';
       if (!src.startsWith('blob:')) continue;
-      if (!cache.has(src)) cache.set(src, await paraDataUrl(await (await fetch(src)).blob()));
+      if (!cache.has(src)) cache.set(src, await paraDataUrl(src));
       img.setAttribute('src', cache.get(src));
     }
   }
@@ -41,7 +48,7 @@
     return new Promise((ok, erro) => {
       const i = new Image();
       i.onload = () => ok(i);
-      i.onerror = () => erro(new Error('Não foi possível desenhar a página do relatório.'));
+      i.onerror = () => erro(new Error('Não foi possível desenhar uma imagem do relatório.'));
       i.src = src;
     });
   }
