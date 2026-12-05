@@ -234,7 +234,8 @@
     }
 
     /* Um ponto vira várias peças (linha + fileiras de fotos) para a página poder quebrar entre elas.
-     * Linha no formato do descritivo do relatório de auditoria: selo, texto justificado e traço embaixo.
+     * Linha no formato do descritivo do relatório de auditoria: selo e texto justificado; o traço fecha o
+     * bloco depois das fotos, para cada foto ficar visivelmente junto da sua descrição.
      * NC leva o número da pergunta no selo; observação geral leva marcador. */
     function pecasDoPonto(x) {
       const extra = (rotulo, texto) => h('div', { class: 'rel-extra' }, h('strong', null, rotulo), texto);
@@ -281,13 +282,23 @@
       const lista = ncs.concat(obs);
       if (!lista.length) { add(tit, h('p', { class: 'rel-vazio' }, 'Nenhuma não conformidade ou observação geral.')); return; }
       for (const g of porArea(v, lista)) {
-        const area = h('h3', { class: 'rel-area' }, g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA');
+        const nome = g.area ? g.area.toUpperCase() : 'SEM ÁREA INDICADA';
         g.itens.forEach((x, k) => {
           const [linha, ...fileiras] = pecasDoPonto(x);
-          // Título (da parte e da área) nunca fica sozinho no fim da página: vai junto com o 1º ponto e a 1ª foto.
-          add(...(tit ? [tit] : []), ...(k === 0 ? [area] : []), linha, ...fileiras.slice(0, 1));
+          const fim = h('div', { class: 'rel-fim' }); // traço que fecha o ponto
+          // Descrição e fotos ficam na mesma página (até 2 fileiras; com mais, a página pode quebrar entre fileiras).
+          const juntas = fileiras.length <= 2 ? fileiras.length : 1;
+          const resto = fileiras.slice(juntas);
+          const pecas = [[linha, ...fileiras.slice(0, juntas)], ...resto.map((f) => [f])];
+          pecas[pecas.length - 1].push(fim);
+          pecas.forEach((nos, i) => {
+            const antes = pag;
+            // Título (da parte e da área) nunca fica sozinho no fim da página: vai junto com o 1º ponto.
+            add(...(i === 0 && tit ? [tit] : []), ...(i === 0 && k === 0 ? [h('h3', { class: 'rel-area' }, nome)] : []), ...nos);
+            // Área que segue na página seguinte repete o nome no alto.
+            if (pag !== antes && (k > 0 || i > 0)) caixa.firstChild.prepend(h('h3', { class: 'rel-area' }, nome + ' (continuação)'));
+          });
           tit = null;
-          fileiras.slice(1).forEach((f) => add(f));
         });
       }
     }

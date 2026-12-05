@@ -71,10 +71,11 @@ body.modo-relatorio #conteudo { max-width: none; padding: 0; margin: 0; }
 .rel-ref { font-size: 11px; font-weight: bold; color: var(--ouro-escuro); margin-top: 4px; }
 .rel-extra { margin-top: 3px; }
 /* Linha do Relatório descritivo (formato do final do relatório de auditoria) */
-.rel-linha-desc { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; margin-bottom: 8px; border-bottom: 1px solid var(--linha); }
+.rel-linha-desc { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0 8px; }
+.rel-fim { border-bottom: 1px solid var(--linha); }
 .rel-linha-desc .rel-num { height: 24px; border-radius: 4px; font-size: 12px; }
 .rel-linha-desc .rel-tx { overflow-wrap: anywhere; }
-.rel-linha-desc .rel-desc { font-size: 13px; font-weight: normal; white-space: pre-line; padding-top: 2px; }
+.rel-linha-desc .rel-desc { font-size: 14px; font-weight: normal; white-space: pre-line; padding-top: 2px; }
 .rel-linha-desc .rel-extra { font-size: 12px; }
 .rel-fotos { display: grid; gap: 10px; margin: 0 0 10px 46px; }
 .rel-fotos.n1 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
