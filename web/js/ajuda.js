@@ -61,7 +61,9 @@
       '"Limpar assinatura" apaga para assinar de novo. Faça antes de fechar a avaliação: depois de fechada, não dá mais para mudar. Ao fechar, o app avisa se falta alguma assinatura (não impede de fechar).',
     ] },
     { titulo: 'Ver a nota antes de fechar', blocos: [
-      'A nota aparece no alto durante toda a avaliação. Na tela de resultado (em Início, toque na avaliação e em "Só ver"), aparecem também a nota por seção e a prévia do relatório.',
+      'A nota aparece no alto durante toda a avaliação.',
+      'Para ver o relatório sem fechar: vá à última página (Observações gerais) e toque em "Prévia do relatório", no fim dela. A capa avisa que é prévia. "◀ Voltar" retorna à avaliação.',
+      'Avaliação aberta em outro aparelho: toque nela em Início e em "Só ver"; aparecem a nota por seção e a prévia do relatório.',
     ] },
     { titulo: 'Salvar, sair e fechar', blocos: [
       'Tudo é salvo sozinho a cada toque. "Salvar e sair" volta ao Início; a avaliação fica em "Em andamento".',

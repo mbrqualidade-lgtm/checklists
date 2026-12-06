@@ -151,7 +151,8 @@
       textoMsg: `Relatório da avaliação de ${U.data(v.data)} – ${v.estabelecimento_nome} · ${v.unidade_nome}.` });
     const botoesPdf = envio.botoes, podeCompartilhar = envio.podeCompartilhar;
     const barra = h('div', { class: 'rel-barra' },
-      h('button', { class: 'btn secundario', onclick: () => App.ir(`#/resultado/${v.id}`) }, '◀ Voltar'),
+      // Avaliação aberta: volta ao preenchimento (a tela da avaliação manda para o resultado quem não pode editar).
+      h('button', { class: 'btn secundario', onclick: () => App.ir(v.status === 'FECHADA' ? `#/resultado/${v.id}` : `#/visita/${v.id}`) }, '◀ Voltar'),
       ...botoesPdf, info);
     const paginas = h('div', { class: 'rel-paginas' });
     const raiz = h('div', { class: 'rel' }, barra, paginas);

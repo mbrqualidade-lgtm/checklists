@@ -397,7 +397,12 @@
           if (ult) ult.querySelector('textarea').focus();
         } }, '＋ Adicionar observação'),
         blocoAssinaturaAvaliador(),
-        blocoAssinatura());
+        blocoAssinatura(),
+        // Ver o relatório sem fechar (pedido do Marcelo em 05/12/2026): fica logo acima de "Fechar avaliação".
+        h('div', { class: 'botoes' }, h('button', { class: 'btn secundario', onclick: async () => {
+          await gravarJa();
+          App.ir(`#/relatorio/${v.id}`);
+        } }, 'Prévia do relatório')));
     }
 
     /* Quadro para assinar com o dedo. obter() devolve o objeto onde fica a imagem (cria se faltar). */
