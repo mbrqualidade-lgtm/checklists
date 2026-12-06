@@ -63,7 +63,44 @@
     localStorage.removeItem(CHAVE_SESSAO);
     if (s && s.token && Servidor.ativo()) Servidor.chamar('sair', { token: s.token }).catch(() => {});
   }
-  function ehAdmin() { const s = sessao(); return !!(s && s.perfil === 'ADMIN'); }
+
+  /* ---------- perfis e separação por empresa ----------
+   * "separado" vem do servidor (existe um usuário GERAL). Enquanto não vier, o ADMIN vê e faz tudo, como antes.
+   * Quem bloqueia de verdade é o servidor (Codigo.gs); aqui é para a tela mostrar só o que cabe. */
+  function separado(u) { return !!(u && (u.separado || u.empresa_id || u.perfil === 'GERAL')); }
+  function dadosSessao(u) { return { id: u.id, login: u.login, nome: u.nome, perfil: u.perfil, empresa_id: u.empresa_id || '', separado: separado(u) }; }
+  /* Vê tudo: o usuário Geral (ou o administrador, enquanto não há separação). */
+  function veTudo(s = sessao()) { return !!s && (s.perfil === 'GERAL' || (!s.separado && s.perfil === 'ADMIN')); }
+  /* Preso a uma empresa (separação ligada e não é o Geral). */
+  function limitado(s = sessao()) { return !!s && !!s.separado && s.perfil !== 'GERAL'; }
+  function ehAdmin() { const s = sessao(); return !!(s && (s.perfil === 'ADMIN' || s.perfil === 'GERAL')); }
+
+  /* Registros que o usuário conectado pode ver (o aparelho pode ter sobra de outro usuário). */
+  async function filtro(tabela) {
+    const s = sessao();
+    if (!limitado(s)) return null;
+    const emp = s.empresa_id;
+    if (tabela === 'usuarios') return (x) => x.id === s.id || (!!emp && x.empresa_id === emp && x.perfil !== 'GERAL');
+    if (tabela === 'estabelecimentos') return (x) => !!emp && x.id === emp;
+    if (tabela === 'unidades' || tabela === 'visitas') return (x) => !!emp && x.estabelecimento_id === emp;
+    if (tabela === 'modelos') {
+      const est = emp ? await DB.obter('estabelecimentos', emp) : null;
+      const liberados = (est && est.modelos) || [];
+      return (x) => liberados.includes(x.id);
+    }
+    return null;
+  }
+  async function listar(tabela) {
+    const f = await filtro(tabela);
+    const l = await DB.listar(tabela);
+    return f ? l.filter(f) : l;
+  }
+  async function obter(tabela, id) {
+    const x = await DB.obter(tabela, id);
+    if (!x) return x;
+    const f = await filtro(tabela);
+    return !f || f(x) ? x : undefined;
+  }
   /* Sessão aberta sem internet: funciona, mas só sincroniza depois de entrar de novo com internet. */
   function semToken() { const s = sessao(); return !!(s && Servidor.ativo() && !s.token); }
 
@@ -82,7 +119,7 @@
     if (!/^[a-z0-9._@-]{3,40}$/.test(login)) throw new Error('Usuário: 3 a 40 letras, números, ponto, hífen ou @, sem espaço.');
   }
 
-  async function criarUsuario({ nome, login, perfil, senha }, porQuem) {
+  async function criarUsuario({ nome, login, perfil, senha, empresa_id }, porQuem) {
     login = normalizarLogin(login);
     nome = String(nome || '').trim();
     conferirDados(nome, login);
@@ -91,6 +128,7 @@
     const lista = await DB.listar('usuarios');
     if (lista.some((u) => u.login === login)) throw new Error('Já existe um usuário com esse login.');
     const u = { id: U.uuid(), nome, login, perfil: perfil === 'ADMIN' ? 'ADMIN' : 'AVALIADOR', ...(await credencial(senha)), ativo: true, autor: porQuem || login };
+    if (empresa_id) u.empresa_id = empresa_id;
     return salvar('usuarios', u);
   }
 
@@ -115,7 +153,7 @@
     // Usuários antigos, criados só neste aparelho antes do servidor, deixam de valer.
     for (const x of await DB.listar('usuarios')) if (!x.servidor_em && x.id !== u.id) await DB.apagar('usuarios', x.id);
     await DB.gravar('usuarios', u);
-    gravarSessao({ id: u.id, login: u.login, nome: u.nome, perfil: u.perfil, token: r.token });
+    gravarSessao({ ...dadosSessao(u), token: r.token });
     // Na instalação, os cadastros que já estavam neste aparelho sobem para o servidor.
     if (instalacao) for (const t of ['estabelecimentos', 'unidades', 'modelos']) {
       for (const reg of await DB.listar(t)) if (!reg.servidor_em) await Sinc.enfileirar(t, reg.id);
@@ -145,7 +183,7 @@
       throw Servidor.ativo() ? new Error('Usuário ou senha incorretos. Sem internet, só entra quem já entrou antes neste aparelho.') : erro;
     }
     if (!(await senhaConfere(u, senha))) throw erro;
-    return gravarSessao({ id: u.id, login: u.login, nome: u.nome, perfil: u.perfil });
+    return gravarSessao(dadosSessao(u));
   }
 
   async function trocarSenha(idUsuario, novaSenha) {
@@ -173,7 +211,8 @@
 
   raiz.Dados = {
     SENHA_MIN, erroSenha, sessao, gravarSessao, sair, ehAdmin, semToken, aparelho,
+    separado, dadosSessao, veTudo, limitado,
     temUsuarios, criarUsuario, primeiroAdmin, entrar, trocarSenha, salvar,
-    listar: DB.listar, obter: DB.obter,
+    listar, obter,
   };
 })(this);

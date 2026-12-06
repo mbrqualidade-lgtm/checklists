@@ -208,7 +208,7 @@
 
     desenhar();
     return raiz;
-  }, { admin: true });
+  }, { geral: true });
 
   /* Cópia de um checklist (outro nome; as perguntas mantêm a identidade, mas o histórico só liga
    * avaliações do mesmo checklist). */

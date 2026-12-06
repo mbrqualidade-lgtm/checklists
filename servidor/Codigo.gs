@@ -8,11 +8,19 @@
  *    linha, com o ID gerado no aparelho. Reenviar o mesmo registro nunca duplica.
  *  - Sincronização: o aparelho manda o que mudou nele e recebe o que mudou no servidor desde a última vez.
  *
+ * Separação por empresa (empresa = estabelecimento). Liga quando existe um usuário GERAL
+ * (menu Checklists > Definir o usuário Geral). A partir daí:
+ *  - GERAL vê e faz tudo; só ele altera estabelecimentos e checklists, e liga cada usuário a uma empresa;
+ *  - ADMIN cuida dos usuários e das unidades da própria empresa, e avalia;
+ *  - AVALIADOR só avalia, na própria empresa;
+ *  - usuário sem empresa não recebe dados.
+ * Todo o bloqueio é feito aqui, não só na tela do app. Sem GERAL, vale o funcionamento anterior.
+ *
  * Como instalar: ver servidor/PASSO_A_PASSO.md.
  * Depois de mudar este código: Implantar > Gerenciar implantações > editar (lápis) > Versão: Nova versão.
  */
 
-const VERSAO_SERVIDOR = '2026-11-27-fotos';
+const VERSAO_SERVIDOR = '2026-12-05-empresas';
 const ABAS = {
   usuarios: 'Usuarios',
   estabelecimentos: 'Estabelecimentos',
@@ -35,6 +43,7 @@ const PASTA_FOTOS = 'Checklists - fotos';
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Checklists')
     .addItem('Instalar / mostrar código de instalação', 'instalar')
+    .addItem('Definir o usuário Geral', 'definirGeral')
     .addToUi();
 }
 
@@ -64,6 +73,47 @@ function instalar() {
   console.log(msg);
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* rodado pelo editor: a mensagem fica no registro de execução */ }
   return msg;
+}
+
+/* Menu: escolhe quem é o usuário GERAL (um só). É o que liga a separação por empresa.
+ * Só pela planilha: o app nunca consegue criar nem promover um GERAL. */
+function definirGeral(login) {
+  const ui = typeof login === 'string' ? null : SpreadsheetApp.getUi();
+  if (ui) {
+    const r = ui.prompt('Definir o usuário Geral',
+      'Digite o usuário (o mesmo que usa para entrar no app) de quem vai ver e administrar TODAS as empresas.\n\n' +
+      'Depois disso, cada outro usuário só vê a empresa a que estiver ligado.', ui.ButtonSet.OK_CANCEL);
+    if (r.getSelectedButton() !== ui.Button.OK) return;
+    login = r.getResponseText();
+  }
+  const msg = definirGeral_(normalizarLogin_(login));
+  console.log(msg);
+  if (ui) ui.alert(msg);
+  return msg;
+}
+
+function definirGeral_(login) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const linhas = lerTabela_('usuarios');
+    const alvo = linhas.find((l) => l.reg.login === login && l.reg.ativo !== false);
+    if (!alvo) return 'Não existe usuário ativo "' + login + '". Nada foi mudado.';
+    const sh = aba_('usuarios');
+    let versao = proximaVersao_();
+    for (const l of linhas) {
+      const era = l.reg.perfil === 'GERAL';
+      if (l !== alvo && !era) continue;
+      const reg = Object.assign({}, l.reg, { perfil: l === alvo ? 'GERAL' : 'ADMIN', alterado: new Date().toISOString() });
+      if (l === alvo) reg.empresa_id = '';
+      gravarLinha_(sh, l.linha, 'usuarios', reg, versao, '', 'planilha');
+      salvarVersao_(versao++);
+    }
+    return 'Pronto: ' + alvo.reg.nome + ' (' + login + ') é o usuário Geral. A separação por empresa está ligada.\n\n' +
+      'No app, em Cadastros: ligue cada usuário à sua empresa e marque os checklists que cada estabelecimento usa.';
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function criarAba_(ss, nome, cab) {
@@ -161,7 +211,7 @@ function entrar_(p) {
     falha_('Usuário ou senha incorretos.', 'senha');
   }
   cache.remove(chaveFalhas);
-  return { ok: true, token: novaSessao_(u), usuario: usuarioParaAparelho_(u, true) };
+  return { ok: true, token: novaSessao_(u), usuario: usuarioParaAparelho_(u, true, haSeparacao_(lerTabela_('usuarios'))) };
 }
 
 /* Primeiro acesso: cria o administrador, com o código gerado por instalar(). */
@@ -243,9 +293,9 @@ function encerrarSessao_(token) {
 
 /* O que o aparelho recebe de um usuário. Sal e verificador só do próprio usuário
  * (servem para ele entrar sem internet naquele aparelho). */
-function usuarioParaAparelho_(u, proprio) {
-  const x = { id: u.id, nome: u.nome, login: u.login, perfil: u.perfil, ativo: u.ativo !== false, autor: u.autor || '', alterado: u.alterado || '', servidor_em: u.servidor_em || 0 };
-  if (proprio) { x.sal = u.sal; x.verificador = u.verificador; }
+function usuarioParaAparelho_(u, proprio, separado) {
+  const x = { id: u.id, nome: u.nome, login: u.login, perfil: u.perfil, empresa_id: u.empresa_id || '', ativo: u.ativo !== false, autor: u.autor || '', alterado: u.alterado || '', servidor_em: u.servidor_em || 0 };
+  if (proprio) { x.sal = u.sal; x.verificador = u.verificador; x.separado = !!separado; }
   return x;
 }
 
@@ -255,10 +305,43 @@ function validarUsuario_(u, outros) {
   u.nome = String(u.nome || '').trim();
   if (!u.nome) falha_('Informe o nome do usuário.');
   if (!/^[a-z0-9._@-]{3,40}$/.test(u.login)) falha_('Usuário: 3 a 40 letras, números, ponto, hífen ou @, sem espaço.');
-  if (u.perfil !== 'ADMIN' && u.perfil !== 'AVALIADOR') falha_('Perfil inválido.');
+  if (u.perfil !== 'GERAL' && u.perfil !== 'ADMIN' && u.perfil !== 'AVALIADOR') falha_('Perfil inválido.');
   if (!/^[0-9a-f]{32}$/.test(String(u.sal || '')) || !/^[0-9a-f]{64}$/.test(String(u.verificador || ''))) falha_('Senha do usuário em formato inválido.');
   if (outros.some((o) => o.login === u.login && o.id !== u.id)) falha_('Já existe um usuário com o login ' + u.login + '.');
   delete u.hash; // formato antigo (só no aparelho)
+}
+
+/* ======================= quem pode o quê ======================= */
+
+function ehAdmin_(u) { return u.perfil === 'ADMIN' || u.perfil === 'GERAL'; }
+function haSeparacao_(linhasUsuarios) { return linhasUsuarios.some((l) => l.reg.perfil === 'GERAL'); }
+
+/* Até onde o usuário enxerga. tudo = sem separação ou usuário GERAL.
+ * Senão: só a empresa dele (vazia = não recebe nada) e os checklists liberados para ela. */
+function alcance_(u, ler) {
+  const separado = haSeparacao_(ler('usuarios'));
+  if (!separado || u.perfil === 'GERAL') return { separado, tudo: true, empresa: '', modelos: [] };
+  const est = ler('estabelecimentos').map((l) => l.reg).find((e) => e.id === u.empresa_id);
+  return { separado, tudo: false, empresa: est ? est.id : '', modelos: est && Array.isArray(est.modelos) ? est.modelos.map(String) : [] };
+}
+
+/* O usuário pode receber este registro? */
+function visivel_(u, a, tabela, reg) {
+  if (tabela === 'usuarios') {
+    if (reg.id === u.id) return true;
+    if (a.tudo) return ehAdmin_(u);
+    return !!a.empresa && u.perfil === 'ADMIN' && reg.perfil !== 'GERAL' && reg.empresa_id === a.empresa;
+  }
+  if (a.tudo) return true;
+  if (!a.empresa) return false;
+  if (tabela === 'estabelecimentos') return reg.id === a.empresa;
+  if (tabela === 'modelos') return a.modelos.indexOf(String(reg.id)) >= 0;
+  return reg.estabelecimento_id === a.empresa; // unidades e avaliações
+}
+
+/* Marca do que o usuário enxerga. Quando muda, o aparelho recebe tudo de novo e apaga o resto. */
+function marcaAlcance_(u, a) {
+  return a.separado ? JSON.stringify([u.id, u.perfil, a.tudo ? '*' : a.empresa, a.modelos.slice().sort()]) : '';
 }
 
 /* ======================= dados ======================= */
@@ -285,7 +368,7 @@ function lerTabela_(tabela) {
 
 function resumo_(tabela, r) {
   switch (tabela) {
-    case 'usuarios': return `${r.nome} (${r.login}) · ${r.perfil === 'ADMIN' ? 'administrador' : 'avaliador'}`;
+    case 'usuarios': return `${r.nome} (${r.login}) · ${r.perfil === 'GERAL' ? 'geral' : r.perfil === 'ADMIN' ? 'administrador' : 'avaliador'}`;
     case 'estabelecimentos': return r.nome || '';
     case 'unidades': return `${r.nome || ''} · ${(r.areas || []).length} áreas`;
     case 'modelos': return `${r.nome || ''}${r.versao ? ' · ' + r.versao : ''}`;
@@ -321,7 +404,8 @@ function salvarVersao_(v) { PropertiesService.getScriptProperties().setProperty(
 /* ======================= sincronização ======================= */
 
 /* p.mudancas: [{fila_id, tabela, reg}]  p.desde: última versão que o aparelho já tem.
- * Devolve: resultados de cada mudança + tudo o que mudou no servidor depois de "desde". */
+ * p.escopo: marca do que o aparelho tinha direito de ver na última vez.
+ * Devolve: resultados de cada mudança + o que mudou no servidor depois de "desde" (só o que o usuário pode ver). */
 function sincronizar_(u, p) {
   const mudancas = Array.isArray(p.mudancas) ? p.mudancas.slice(0, MAX_MUDANCAS) : [];
   const lock = LockService.getScriptLock();
@@ -330,17 +414,21 @@ function sincronizar_(u, p) {
     const tabelas = {};
     const ler = (t) => tabelas[t] || (tabelas[t] = lerTabela_(t));
     let versao = proximaVersao_() - 1;
-    const resultados = mudancas.map((m) => {
+    const antes = alcance_(u, ler);
+    // Usuário sem empresa: nada é conferido nem recusado; o que está no aparelho fica na fila até ele ser ligado a uma.
+    const resultados = !antes.tudo && !antes.empresa ? [] : mudancas.map((m) => {
       try {
         if (!m || !ABAS[m.tabela] || !m.reg || typeof m.reg !== 'object') falha_('Mudança inválida.');
         const linhas = ler(m.tabela);
         const atual = linhas.find((l) => l.id === String(m.reg.id));
         if (atual && m.fila_id && atual.envio === String(m.fila_id)) return { fila_id: m.fila_id, ok: true, repetido: true };
+        // Antes de qualquer resposta que devolva o registro: ele é de outra empresa?
+        if (atual && !antes.tudo && !visivel_(u, antes, m.tabela, atual.reg)) falha_('Este registro é de outra empresa ou não está liberado para você.', 'permissao');
         const trocaDeAparelho = m.tabela === 'visitas' && atual && atual.reg.aparelho !== m.reg.aparelho; // essas são juntadas
         if (atual && !trocaDeAparelho && String(m.reg.alterado || '') < String(atual.reg.alterado || '') && m.tabela !== 'usuarios') {
           return { fila_id: m.fila_id, ok: false, codigo: 'antigo', erro: 'Já existe uma versão mais nova no servidor.', reg: atual.reg };
         }
-        const reg = conferir_(u, m.tabela, m.reg, atual && atual.reg, linhas);
+        const reg = conferir_(u, m.tabela, m.reg, atual && atual.reg, linhas, antes, ler);
         versao = Math.max(Date.now(), versao + 1);
         const sh = aba_(m.tabela);
         const linha = atual ? atual.linha : sh.getLastRow() + 1;
@@ -357,17 +445,27 @@ function sincronizar_(u, p) {
     salvarVersao_(Math.max(versao, Number(PropertiesService.getScriptProperties().getProperty('ULTIMA_VERSAO') || 0)));
     SpreadsheetApp.flush();
 
-    const desde = Number(p.desde) || 0;
+    const eu = ler('usuarios').map((l) => l.reg).find((x) => x.id === u.id) || u;
+    const a = alcance_(eu, ler);
+    const escopo = marcaAlcance_(eu, a);
+    // Mudou o que ele pode ver (empresa, perfil, checklists liberados, outro usuário no aparelho): manda tudo.
+    const completo = !!escopo && p.escopo !== undefined && p.escopo !== escopo;
+    const desde = completo ? 0 : Number(p.desde) || 0;
     const registros = {};
     for (const t of Object.keys(ABAS)) {
-      let lista = ler(t).filter((l) => l.versao > desde).map((l) => l.reg);
-      if (t === 'usuarios') {
-        lista = lista.filter((x) => u.perfil === 'ADMIN' || x.id === u.id).map((x) => usuarioParaAparelho_(x, x.id === u.id));
-      }
+      let lista = ler(t).filter((l) => l.versao > desde).map((l) => l.reg).filter((x) => visivel_(eu, a, t, x));
+      if (t === 'usuarios') lista = lista.map((x) => usuarioParaAparelho_(x, x.id === eu.id, a.separado));
       registros[t] = lista;
     }
-    const eu = ler('usuarios').map((l) => l.reg).find((x) => x.id === u.id) || u;
-    return { ok: true, resultados, registros, ate: Number(PropertiesService.getScriptProperties().getProperty('ULTIMA_VERSAO') || 0), usuario: usuarioParaAparelho_(eu, true) };
+    const r = { ok: true, resultados, registros, ate: Number(PropertiesService.getScriptProperties().getProperty('ULTIMA_VERSAO') || 0), usuario: usuarioParaAparelho_(eu, true, a.separado) };
+    if (a.separado) {
+      r.escopo = escopo;
+      r.completo = completo;
+      r.sem_empresa = !a.tudo && !a.empresa;
+      // Quem saiu da empresa some da lista de usuários do aparelho.
+      r.usuarios_visiveis = ler('usuarios').map((l) => l.reg).filter((x) => visivel_(eu, a, 'usuarios', x)).map((x) => x.id);
+    }
+    return r;
   } finally {
     lock.releaseLock();
   }
@@ -388,20 +486,32 @@ function juntarVisitas_(base, outra) {
   return r;
 }
 
-/* Confere permissão e conteúdo antes de gravar. Devolve o registro a gravar. */
-function conferir_(u, tabela, reg, atual, linhas) {
+/* Confere permissão e conteúdo antes de gravar. Devolve o registro a gravar.
+ * "a" é o alcance do usuário (alcance_); o registro atual já foi conferido como visível para ele. */
+function conferir_(u, tabela, reg, atual, linhas, a, ler) {
   reg = Object.assign({}, reg);
   delete reg.servidor_em;
+  delete reg.separado;
   if (!/^[A-Za-z0-9._:-]{1,80}$/.test(String(reg.id || ''))) falha_('Registro com ID inválido.');
-  const admin = u.perfil === 'ADMIN';
+  const admin = ehAdmin_(u);
 
   if (tabela === 'usuarios') {
     if (!admin) {
       // Avaliador só troca a própria senha.
       if (!atual || reg.id !== u.id) falha_('Só o administrador cadastra usuários.', 'permissao');
       reg = Object.assign({}, atual, { sal: reg.sal, verificador: reg.verificador, alterado: reg.alterado });
-    } else if (reg.id === u.id && (reg.ativo === false || reg.perfil !== 'ADMIN')) {
-      falha_('Você não pode desativar nem tirar o perfil de administrador de si mesmo.', 'permissao');
+    } else {
+      if (reg.empresa_id === undefined && atual) reg.empresa_id = atual.empresa_id; // app antigo não manda a empresa
+      if (atual && atual.perfil === 'GERAL') {
+        if (atual.id !== u.id) falha_('Só o próprio usuário Geral altera o cadastro dele.', 'permissao');
+        if (reg.ativo === false) falha_('O usuário Geral não pode ser desativado.', 'permissao');
+        reg.perfil = 'GERAL';
+      } else if (reg.perfil === 'GERAL') {
+        falha_('O usuário Geral só é definido pela planilha.', 'permissao');
+      } else if (reg.id === u.id && (reg.ativo === false || reg.perfil !== 'ADMIN')) {
+        falha_('Você não pode desativar nem tirar o perfil de administrador de si mesmo.', 'permissao');
+      }
+      if (!a.tudo) reg.empresa_id = a.empresa; // administrador de empresa só cria e mexe na própria
     }
     if (atual && (!reg.sal || !reg.verificador)) { reg.sal = atual.sal; reg.verificador = atual.verificador; }
     validarUsuario_(reg, linhas.map((l) => l.reg));
@@ -410,6 +520,12 @@ function conferir_(u, tabela, reg, atual, linhas) {
   }
 
   if (tabela === 'visitas') {
+    if (!a.tudo) {
+      if (reg.estabelecimento_id !== a.empresa) falha_('A avaliação é de outra empresa.', 'permissao');
+      const uni = ler('unidades').map((l) => l.reg).find((x) => x.id === reg.unidade_id);
+      if (uni && uni.estabelecimento_id !== a.empresa) falha_('A unidade é de outra empresa.', 'permissao');
+      if (!atual && a.modelos.indexOf(String(reg.modelo_id)) < 0) falha_('Este checklist não está liberado para a sua empresa.', 'permissao');
+    }
     if (!admin) {
       if (reg.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
       if (atual && atual.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
@@ -438,6 +554,11 @@ function conferir_(u, tabela, reg, atual, linhas) {
   }
 
   if (!admin) falha_('Só o administrador altera cadastros.', 'permissao');
+  if (!a.tudo) {
+    // Administrador de empresa: só as unidades (e áreas) da própria empresa.
+    if (tabela !== 'unidades') falha_('Estabelecimentos e checklists só o usuário Geral altera.', 'permissao');
+    if (reg.estabelecimento_id !== a.empresa) falha_('A unidade é de outra empresa.', 'permissao');
+  }
   if (!String(reg.nome || '').trim()) falha_('Cadastro sem nome.');
   reg.autor = u.login;
   return reg;
@@ -486,12 +607,15 @@ function receberFoto_(u, p) {
   const lock = LockService.getScriptLock();
   lock.waitLock(25000);
   try {
+    const a = alcance_(u, lerTabela_);
+    if (!a.tudo && !a.empresa) falha_('Seu usuário ainda não está ligado a uma empresa.', 'sem_empresa');
     const sh = abaFotos_();
     const ja = acharFoto_(sh, id);
     if (ja) return { ok: true, id, repetido: true };
     const v = lerTabela_('visitas').map((l) => l.reg).find((x) => x.id === String(p.visita_id || ''));
     if (!v) falha_('A avaliação desta foto ainda não chegou ao servidor. Tenta de novo depois.', 'aguarde');
-    if (u.perfil !== 'ADMIN' && v.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
+    if (!visivel_(u, a, 'visitas', v)) falha_('A avaliação é de outra empresa.', 'permissao');
+    if (!ehAdmin_(u) && v.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
     const blob = Utilities.newBlob(Utilities.base64Decode(b64), 'image/jpeg', id + '.jpg');
     const arquivo = pastaDaVisita_(v).createFile(blob);
     sh.appendRow([id, v.id, arquivo.getId(), u.login, new Date().toISOString()]);
@@ -504,6 +628,11 @@ function receberFoto_(u, p) {
 function devolverFoto_(u, p) {
   const f = acharFoto_(abaFotos_(), String(p.id || ''));
   if (!f) falha_('Foto ainda não enviada pelo aparelho que a tirou.', 'aguarde');
+  const a = alcance_(u, lerTabela_);
+  if (!a.tudo) {
+    const v = lerTabela_('visitas').map((l) => l.reg).find((x) => x.id === f.visita_id);
+    if (!v || !visivel_(u, a, 'visitas', v)) falha_('Esta foto é de outra empresa.', 'permissao');
+  }
   const blob = DriveApp.getFileById(f.arquivo).getBlob();
   return { ok: true, id: f.id, tipo: 'image/jpeg', base64: Utilities.base64Encode(blob.getBytes()) };
 }

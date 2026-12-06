@@ -1,4 +1,6 @@
-/* Cadastros (só administrador): estabelecimentos, unidades e áreas, modelos de checklist, usuários. */
+/* Cadastros (só administrador): estabelecimentos, unidades e áreas, modelos de checklist, usuários.
+ * Com a separação por empresa: estabelecimentos, checklists e cópia só para o usuário Geral;
+ * o administrador da empresa cuida das unidades e dos usuários da própria. */
 (function () {
   'use strict';
   const { h } = U;
@@ -102,11 +104,11 @@
     } });
     function desenhar() {
       const v = caixa.dataset.valor;
-      caixa.replaceChildren(
+      caixa.replaceChildren(...[
         v ? h('img', { class: 'logo-previa', src: v, alt: 'Logo' }) : h('span', { class: 'dica' }, 'Sem logo'),
         h('button', { class: 'btn secundario pequeno', type: 'button', onclick: () => arq.click() }, v ? 'Trocar logo' : 'Escolher logo'),
         v ? h('button', { class: 'link perigo', type: 'button', onclick: () => { caixa.dataset.valor = ''; desenhar(); } }, 'Tirar') : null,
-        arq);
+        arq].filter(Boolean));
     }
     desenhar();
     return caixa;
@@ -152,7 +154,9 @@
 
   /* ---------- tela ---------- */
   App.registrar('cadastros', async (aba = 'unidades') => {
-    const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários'], ['copia', 'Cópia de segurança']];
+    const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários'], ['copia', 'Cópia de segurança']]
+      .filter(([id]) => Dados.veTudo() || id === 'unidades' || id === 'usuarios');
+    if (!abas.some(([id]) => id === aba)) aba = 'unidades';
     const conteudo = aba === 'modelos' ? await telaModelos() : aba === 'usuarios' ? await telaUsuarios() : aba === 'copia' ? await Copia.tela() : await telaUnidades();
     return h('div', { class: 'pagina' },
       h('h1', null, 'Cadastros'),
@@ -223,15 +227,25 @@
   }
 
   async function telaUnidades() {
-    const [ests, unis] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades')]);
+    const [ests, unis, mods] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades'), Dados.listar('modelos')]);
+    const geral = Dados.veTudo();
+    const separado = !!Dados.sessao().separado;
+    const checklists = U.ordenar(mods.filter((m) => m.ativo !== false), 'nome');
     const editarEst = (e = {}) => formulario(e.id ? 'Editar estabelecimento' : 'Novo estabelecimento', [
       { nome: 'nome', rotulo: 'Nome do estabelecimento', valor: e.nome },
       { nome: 'logo', rotulo: 'Logo (sai no relatório)', tipo: 'logo', valor: e.logo },
+      // Quais checklists a empresa usa (só aparece com a separação ligada).
+      ...(separado ? checklists.map((m) => ({ nome: 'modelo:' + m.id, rotulo: `Usa o checklist: ${m.nome}`, tipo: 'checkbox', valor: (e.modelos || []).includes(m.id) })) : []),
       { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', valor: e.id ? e.ativo !== false : true },
     ], async (x) => {
       if (!x.nome.trim()) throw new Error('Informe o nome.');
-      await Dados.salvar('estabelecimentos', { ...e, nome: x.nome.trim(), logo: x.logo || '', ativo: x.ativo });
+      const reg = { ...e, nome: x.nome.trim(), logo: x.logo || '', ativo: x.ativo };
+      // Checklist desativado não aparece na lista: continua como estava.
+      if (separado) reg.modelos = (e.modelos || []).filter((id) => !checklists.some((m) => m.id === id))
+        .concat(checklists.filter((m) => x['modelo:' + m.id]).map((m) => m.id));
+      await Dados.salvar('estabelecimentos', reg);
     });
+    const liberados = (e) => checklists.filter((m) => (e.modelos || []).includes(m.id)).map((m) => m.nome).join(' · ');
     const editarUni = (est, u = {}) => formulario(u.id ? `Editar unidade (${est.nome})` : `Nova unidade (${est.nome})`, [
       { nome: 'nome', rotulo: 'Nome da unidade', valor: u.nome },
       { nome: 'codigo', rotulo: 'Código (opcional)', valor: u.codigo, dica: 'Só para sua organização (ex.: L01).' },
@@ -247,13 +261,14 @@
     });
 
     return h('div', null,
-      h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => editarEst() }, '＋ Novo estabelecimento')),
+      geral ? h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: () => editarEst() }, '＋ Novo estabelecimento')) : null,
       ests.length ? U.ordenar(ests, 'nome').map((e) => h('section', { class: 'cartao' + (e.ativo === false ? ' inativo' : '') },
         h('div', { class: 'linha-titulo' },
           h('h2', null, e.logo ? h('img', { class: 'logo-lista', src: e.logo, alt: '' }) : null, e.nome, e.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null),
           h('div', null,
-            h('button', { class: 'link', onclick: () => editarEst(e) }, 'Editar'),
+            geral ? h('button', { class: 'link', onclick: () => editarEst(e) }, 'Editar') : null,
             h('button', { class: 'btn secundario pequeno', onclick: () => editarUni(e) }, '＋ Unidade'))),
+        geral && separado ? h('p', { class: 'dica' }, liberados(e) ? 'Checklists liberados: ' + liberados(e) : 'Nenhum checklist liberado: toque em "Editar" e marque quais esta empresa usa.') : null,
         (() => {
           const minhas = U.ordenar(unis.filter((u) => u.estabelecimento_id === e.id), 'nome');
           return minhas.length ? h('div', { class: 'lista' }, minhas.map((u) => h('div', { class: 'linha-cad' + (u.ativo === false ? ' inativo' : '') },
@@ -307,13 +322,34 @@
 
   async function telaUsuarios() {
     const eu = Dados.sessao();
-    const usuarios = U.ordenar(await Dados.listar('usuarios'), 'nome');
+    const [lista, ests] = await Promise.all([Dados.listar('usuarios'), Dados.listar('estabelecimentos')]);
+    const usuarios = U.ordenar(lista, 'nome');
+    const ligaEmpresa = !!eu.separado && eu.perfil === 'GERAL'; // só o Geral escolhe a empresa de cada um
+    const PERFIS = [['AVALIADOR', 'Avaliador (preenche checklists)'], ['ADMIN', eu.separado ? 'Administrador da empresa (usuários e unidades)' : 'Administrador (também cadastra)']];
+    const nomePerfil = (p) => (p === 'GERAL' ? 'geral' : p === 'ADMIN' ? 'administrador' : 'avaliador');
+    const nomeEmpresa = (id) => (ests.find((e) => e.id === id) || {}).nome || '';
+    const campoEmpresa = (valor) => ({ nome: 'empresa_id', rotulo: 'Empresa', tipo: 'select', valor: valor || '',
+      opcoes: [['', 'Escolha…'], ...U.ordenar(ests.filter((e) => e.ativo !== false || e.id === valor), 'nome').map((e) => [e.id, e.nome])],
+      dica: 'A pessoa só vê o que é desta empresa.' });
     const novo = () => formulario('Novo usuário', [
       { nome: 'nome', rotulo: 'Nome' },
       { nome: 'login', rotulo: 'Usuário (para entrar)', dica: 'Sem espaços. Ex.: ana.souza' },
-      { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', valor: 'AVALIADOR', opcoes: [['AVALIADOR', 'Avaliador (preenche checklists)'], ['ADMIN', 'Administrador (também cadastra)']] },
+      { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', valor: 'AVALIADOR', opcoes: PERFIS },
+      ...(ligaEmpresa ? [campoEmpresa()] : []),
       { nome: 'senha', rotulo: 'Senha inicial', tipo: 'password', dica: `Mínimo de ${Dados.SENHA_MIN} caracteres. Passe para a pessoa trocar depois.` },
-    ], (x) => Dados.criarUsuario(x, eu.login));
+    ], async (x) => {
+      if (ligaEmpresa && !x.empresa_id) throw new Error('Escolha a empresa.');
+      await Dados.criarUsuario({ ...x, empresa_id: ligaEmpresa ? x.empresa_id : eu.empresa_id }, eu.login);
+    });
+    const editar = (u) => formulario(`Editar ${u.nome}`, [
+      { nome: 'nome', rotulo: 'Nome', valor: u.nome },
+      { nome: 'perfil', rotulo: 'Perfil', tipo: 'select', valor: u.perfil, opcoes: PERFIS },
+      campoEmpresa(u.empresa_id),
+    ], async (x) => {
+      if (!x.nome.trim()) throw new Error('Informe o nome.');
+      if (!x.empresa_id) throw new Error('Escolha a empresa.');
+      await Dados.salvar('usuarios', { ...u, nome: x.nome.trim(), perfil: x.perfil, empresa_id: x.empresa_id });
+    });
     const trocar = (u) => formulario(`Nova senha para ${u.nome}`, [
       { nome: 'senha', rotulo: 'Nova senha', tipo: 'password', dica: `Mínimo de ${Dados.SENHA_MIN} caracteres.` },
       { nome: 'senha2', rotulo: 'Repita a nova senha', tipo: 'password' },
@@ -326,10 +362,12 @@
       h('div', { class: 'botoes' }, h('button', { class: 'btn primario', onclick: novo }, '＋ Novo usuário')),
       h('div', { class: 'lista' }, usuarios.map((u) => h('div', { class: 'cartao linha-cad' + (u.ativo ? '' : ' inativo') },
         h('div', null,
-          h('strong', null, u.nome), h('span', { class: 'etiqueta' }, u.perfil === 'ADMIN' ? 'administrador' : 'avaliador'),
+          h('strong', null, u.nome), h('span', { class: 'etiqueta' }, nomePerfil(u.perfil)),
           u.ativo ? null : h('span', { class: 'etiqueta' }, 'inativo'),
-          h('small', null, `usuário: ${u.login}`)),
+          ligaEmpresa && u.perfil !== 'GERAL' && !nomeEmpresa(u.empresa_id) ? h('span', { class: 'etiqueta reinc' }, 'sem empresa') : null,
+          h('small', null, `usuário: ${u.login}` + (ligaEmpresa && nomeEmpresa(u.empresa_id) ? ` · empresa: ${nomeEmpresa(u.empresa_id)}` : ''))),
         h('div', null,
+          ligaEmpresa && u.perfil !== 'GERAL' ? h('button', { class: 'link', onclick: () => editar(u) }, 'Editar') : null,
           h('button', { class: 'link', onclick: () => trocar(u) }, 'Trocar senha'),
           u.id === eu.id ? null : h('button', { class: 'link', onclick: async () => {
             if (u.ativo && !(await U.confirmar(`Desativar ${u.nome}?`, 'A pessoa não consegue mais entrar. Nada do que ela fez é apagado.', 'Desativar', true))) return;

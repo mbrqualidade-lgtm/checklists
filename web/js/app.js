@@ -5,8 +5,8 @@
 
   const rotas = {}; // nome -> função(params) que devolve um elemento (ou Promise)
 
-  function registrar(nome, fn, { publica = false, admin = false } = {}) {
-    rotas[nome] = { fn, publica, admin };
+  function registrar(nome, fn, { publica = false, admin = false, geral = false } = {}) {
+    rotas[nome] = { fn, publica, admin, geral };
   }
 
   function ir(caminho) {
@@ -26,7 +26,7 @@
       if (nome !== 'inicio' && location.hash) sessionStorage.setItem('destino', location.hash);
       nome = 'login'; rota = rotas.login;
     }
-    if (rota.admin && !Dados.ehAdmin()) { nome = 'inicio'; rota = rotas.inicio; }
+    if ((rota.admin && !Dados.ehAdmin()) || (rota.geral && !Dados.veTudo())) { nome = 'inicio'; rota = rotas.inicio; }
     document.body.dataset.tela = nome;
     topo(s && nome !== 'login');
     const area = document.getElementById('conteudo');

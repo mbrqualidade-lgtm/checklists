@@ -91,3 +91,15 @@ O endereço continua o mesmo.
 ## Cópia de segurança
 
 A planilha é a cópia de segurança: o Google guarda o histórico de versões (Arquivo > Histórico de versões). Não apague a planilha nem as abas.
+
+## Ligar a separação por empresa
+
+Fazer **nesta ordem**, e só depois que o app novo estiver publicado (versão checklists-2026-12-05-4 ou mais nova).
+
+1. Em todos os aparelhos: abrir o app com internet, para ele se atualizar e enviar o que falta (no alto deve aparecer **Sincronizado**).
+2. Colar o `servidor\Codigo.gs` novo (passo 2 acima), salvar e **Implantar > Gerenciar implantações** > lápis > Versão: **Nova versão** > **Implantar**.
+3. Voltar à planilha, **F5**, menu **Checklists > Definir o usuário Geral**, digitar o SEU usuário do app e confirmar. Se o Google pedir autorização, permitir e clicar no menu de novo. **A partir daqui a separação está ligada**: os outros usuários param de ver os dados até o passo 5.
+4. No app (seu usuário), **Cadastros > Unidades e áreas > Editar** em cada estabelecimento: marcar os checklists que ele usa.
+5. **Cadastros > Usuários > Editar** em cada pessoa: escolher a empresa e o perfil. Quem aparece com a etiqueta **sem empresa** não vê nada.
+
+Atenção: estabelecimento cadastrado duas vezes conta como duas empresas diferentes. Confira antes qual dos dois tem as unidades e as avaliações, ligue as pessoas a esse e não use o outro.

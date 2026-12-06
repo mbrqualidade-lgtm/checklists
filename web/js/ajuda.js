@@ -4,7 +4,8 @@
   'use strict';
   const { h } = U;
 
-  // [título, [parágrafos ou listas]]; lista = array de textos. Seções com "admin: true" só para administrador.
+  // [título, [parágrafos ou listas]]; lista = array de textos. Seções com "admin: true" só para administrador;
+  // "geral: true" só para quem vê tudo (usuário Geral, ou administrador enquanto não há separação).
   const SECOES = [
     { titulo: 'Entrar no app', blocos: [
       'Cada pessoa entra com o usuário e a senha que o administrador cadastrou. Não é preciso conta Google.',
@@ -111,20 +112,28 @@
       'Abra e toque em "Continuar neste aparelho" (precisa de internet). O outro aparelho passa a só visualizar.',
       'Se o aparelho anterior tinha respostas ainda não enviadas, elas entram quando ele se conectar. Numa pergunta respondida nos dois, vale a do aparelho atual.',
     ] },
-    { titulo: 'Cadastros (administrador)', admin: true, blocos: [
+    { titulo: 'Perfis e empresas', admin: true, blocos: [
+      'Quando a separação por empresa está ligada, cada pessoa vê só o que é da própria empresa (o estabelecimento): unidades, checklists liberados e avaliações. O servidor bloqueia o resto.',
+      ['Avaliador: preenche as avaliações da empresa e vê a Evolução dela.', 'Administrador da empresa: além disso, cria e desativa usuários da própria empresa, troca senhas e cuida das unidades e áreas (inclusive o QR code).', 'Geral (o responsável pelo app): vê tudo; é o único que altera estabelecimentos e checklists, escolhe quais checklists cada empresa usa e liga cada usuário a uma empresa.'],
+      'Usuário sem empresa não recebe dados.',
+    ] },
+    { titulo: 'Estabelecimentos, checklists e cópia (responsável pelo app)', geral: true, blocos: [
+      'Ligar um usuário a uma empresa: Cadastros > Usuários > "Editar". Liberar checklists para uma empresa: Cadastros > Unidades e áreas > "Editar" ao lado do estabelecimento e marcar os checklists que ela usa. As duas opções aparecem com a separação ligada. O aparelho da pessoa se ajusta na próxima sincronização.',
       'Logo: em Editar estabelecimento, "Escolher logo". O app corta as sobras em volta, reduz a imagem e guarda junto com o cadastro; o logo sai na capa e no alto de cada página do relatório.',
-      'Área nova (ex.: mais um depósito): Cadastros > Unidades e áreas > Editar a unidade > acrescente uma linha em Áreas e salve. Ela aparece também nas avaliações que já estão abertas.',
-      'Unidades e áreas: cadastre o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
-      'QR code da unidade: em Cadastros > Unidades e áreas, toque em "QR code" ao lado da unidade e em "Baixar imagem para imprimir". A imagem (nome do estabelecimento, unidade e o QR) vai para Downloads; imprima e cole na loja. O QR não muda com o tempo: só precisa de um novo se a unidade for apagada e cadastrada outra vez. Quem ler o QR continua precisando de usuário e senha do app.',
       'Checklists: em Cadastros > Checklists, "Editar" abre o checklist para mudar o nome, a orientação do início, a trava em Médio, as seções e as perguntas (texto, peso, ajuda, obrigatória). Use ▲ ▼ para mudar a ordem, "Seção" para passar a pergunta para outra seção, "＋ Pergunta nesta seção" e "＋ Seção" para acrescentar, e "Remover" para tirar. Toque em "Salvar checklist" no fim.',
       'Os números das perguntas são refeitos pela ordem ao salvar. A reincidência e a Evolução continuam reconhecendo a mesma pergunta, mesmo que o número mude. Se um texto de ajuda cita o número de outra pergunta (ex.: "vai no 4.03"), confira depois de mudar a ordem.',
       'Se sair do editor sem salvar, as mudanças ficam guardadas naquele aparelho: ao abrir de novo, você continua de onde parou (ou toca em "Descartar e voltar ao que está salvo").',
       'Avaliações já começadas guardam a versão com que foram abertas; as novas usam a versão salva.',
       '"＋ Novo checklist" cria um do zero. "Duplicar" cria uma cópia para servir de base a outro (precisa de outro nome; a reincidência não passa de um checklist para outro). "Baixar" salva o checklist num arquivo; "Importar arquivo" traz um checklist de um arquivo.',
-      'Usuários: crie avaliadores (preenchem checklists) e administradores (também cadastram). "Trocar senha" cria uma senha nova. "Desativar" corta o acesso em todos os aparelhos; nada do que a pessoa fez é apagado.',
-      'Tudo o que é cadastrado aqui desce sozinho para os outros aparelhos.',
       'Cópia de segurança: em Cadastros > Cópia de segurança. "Baixar cópia completa" salva um arquivo com os cadastros, os checklists e todas as avaliações (sem senhas e sem fotos, que já ficam no Drive). As duas planilhas (.csv) abrem no Excel: uma linha por avaliação e uma linha por não conformidade ou observação. Faça uma vez por mês; o Início avisa quando passar de 30 dias. Guarde o arquivo fora do celular (computador, pen drive ou e-mail).',
       'Recuperar dados a partir da cópia não é feito pelo app: é um trabalho à parte, para não apagar nada da planilha por engano.',
+    ] },
+    { titulo: 'Unidades e usuários (administrador)', admin: true, blocos: [
+      'Unidades e áreas: em Cadastros > Unidades e áreas ficam o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',
+      'Área nova (ex.: mais um depósito): Editar a unidade > acrescente uma linha em Áreas e salve. Ela aparece também nas avaliações que já estão abertas.',
+      'QR code da unidade: em Cadastros > Unidades e áreas, toque em "QR code" ao lado da unidade e em "Baixar imagem para imprimir". A imagem (nome do estabelecimento, unidade e o QR) vai para Downloads; imprima e cole na loja. O QR não muda com o tempo: só precisa de um novo se a unidade for apagada e cadastrada outra vez. Quem ler o QR continua precisando de usuário e senha do app.',
+      'Usuários: crie avaliadores (preenchem checklists) e administradores. "Trocar senha" cria uma senha nova. "Desativar" corta o acesso em todos os aparelhos; nada do que a pessoa fez é apagado.',
+      'Tudo o que é cadastrado aqui desce sozinho para os outros aparelhos.',
     ] },
     { titulo: 'Problemas comuns', blocos: [
       ['O app não mostra a novidade: abra com internet, feche e abra de novo.', 'Errei numa avaliação fechada: não dá para mudar; anote numa observação na próxima visita ou fale com o administrador.', 'Foto aparece como "sem foto aqui": ela ainda não foi enviada pelo aparelho que a tirou.'],
@@ -133,7 +142,7 @@
 
   App.registrar('ajuda', () => {
     const admin = Dados.ehAdmin();
-    const secoes = SECOES.filter((s) => !s.admin || admin);
+    const secoes = SECOES.filter((s) => (!s.admin || admin) && (!s.geral || Dados.veTudo()));
     return h('div', { class: 'pagina estreita ajuda-app' },
       h('h1', null, 'Ajuda'),
       h('nav', { class: 'cartao indice-ajuda' }, h('ol', null, secoes.map((s, i) =>

@@ -101,7 +101,7 @@
 
   /* ---------- envio (chamado pela sincronização) ---------- */
   async function pendentes(s) {
-    return (await DB.listar('fotos')).filter((f) => !f.enviada && (s.perfil === 'ADMIN' || f.login === s.login));
+    return (await DB.listar('fotos')).filter((f) => !f.enviada && (Dados.veTudo(s) || f.login === s.login));
   }
 
   /* Envia as fotos que faltam, uma por vez. Devolve quantas ainda faltam. */

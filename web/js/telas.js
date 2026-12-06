@@ -84,15 +84,23 @@
           : semCadastro()),
       abertas.length ? h('section', null, h('h2', null, 'Em andamento'),
         h('div', { class: 'lista' }, abertas.map((v) => cartaoVisita(v, true)))) : null,
+      semEmpresa(s),
       Sinc.avisoGeral(),
-      Dados.ehAdmin() ? await Copia.lembrete(visitas) : null,
+      Dados.veTudo() ? await Copia.lembrete(visitas) : null,
       h('section', null, h('h2', null, 'Avaliações fechadas'),
         fechadas.length ? h('div', { class: 'lista' }, fechadas.map((v) => cartaoVisita(v, false)))
           : h('p', { class: 'vazio' }, 'Nenhuma avaliação fechada ainda.')));
   });
 
+  /* Separação ligada e o usuário ainda sem empresa: não recebe nada do servidor. */
+  function semEmpresa(s) {
+    if (!Dados.limitado(s) || s.empresa_id) return null;
+    return h('div', { class: 'cartao alerta' }, h('p', null, 'Seu usuário ainda não está ligado a uma empresa. Peça ao responsável pelo app. O que você já fez neste aparelho continua guardado.'));
+  }
+
   function semCadastro() {
-    if (!Dados.ehAdmin()) return h('p', { class: 'dica' }, 'Ainda não há unidades ou checklists cadastrados. Peça ao administrador.');
+    if (Dados.limitado() && !Dados.sessao().empresa_id) return null; // o aviso de "sem empresa" já explica
+    if (!Dados.veTudo()) return h('p', { class: 'dica' }, 'Ainda não há unidades ou checklists liberados para você. Peça ao responsável pelo app.');
     return h('div', { class: 'cartao destaque' },
       h('p', null, 'Para começar, cadastre o estabelecimento, as unidades com suas áreas e o modelo de checklist.'),
       h('div', { class: 'botoes' },

@@ -44,7 +44,24 @@
   }
 
   function minhaFila(fila, s) {
-    return fila.filter((x) => s.perfil === 'ADMIN' || x.login === s.login);
+    return fila.filter((x) => Dados.veTudo(s) || x.login === s.login);
+  }
+
+  /* O que o usuário pode ver mudou (empresa, perfil, checklists liberados, outro usuário neste aparelho):
+   * apaga do aparelho o que não veio na lista completa do servidor. O que ainda falta enviar fica. */
+  async function limparForaDoAlcance(registros, meuId) {
+    const visitasQueFicam = new Set();
+    for (const t of ['usuarios', 'estabelecimentos', 'unidades', 'modelos', 'visitas']) {
+      const vieram = new Set((registros[t] || []).map((x) => x.id));
+      for (const reg of await DB.listar(t)) {
+        // Cadastro de quem já entrou neste aparelho (tem verificador) fica, para continuar entrando sem internet.
+        const fica = vieram.has(reg.id) || (t === 'usuarios' && (reg.id === meuId || !!reg.verificador)) || !!(await DB.obter('fila', `${t}:${reg.id}`));
+        if (!fica) await DB.apagar(t, reg.id);
+        else if (t === 'visitas') visitasQueFicam.add(reg.id);
+      }
+    }
+    // Fotos já enviadas (ou baixadas) de avaliações que saíram: são baixadas de novo se couberem.
+    for (const f of await DB.listar('fotos')) if (f.enviada && !visitasQueFicam.has(f.visita_id)) await DB.apagar('fotos', f.id);
   }
 
   async function rodar() {
@@ -75,7 +92,8 @@
       const desde = ((await DB.obter('config', chaveDesde)) || {}).valor || 0;
       let r;
       try {
-        r = await Servidor.chamar('sincronizar', { token: s.token, mudancas, desde });
+        const escopo = ((await DB.obter('config', 'escopo')) || {}).valor || '';
+        r = await Servidor.chamar('sincronizar', { token: s.token, mudancas, desde, escopo });
       } catch (e) {
         if (e.codigo === 'sessao') {
           const atual = Dados.sessao();
@@ -98,13 +116,21 @@
         else { item.erro = res.erro || 'Recusado pelo servidor.'; await DB.gravar('fila', item); }
       }
 
+      if (r.completo) { await limparForaDoAlcance(r.registros || {}, s.id); mudou = true; }
+      // Usuários que saíram da empresa somem da lista (menos o que falta enviar).
+      if (r.usuarios_visiveis) {
+        for (const u of await DB.listar('usuarios')) {
+          if (!r.usuarios_visiveis.includes(u.id) && !u.verificador && !(await DB.obter('fila', 'usuarios:' + u.id))) await DB.apagar('usuarios', u.id);
+        }
+      }
+
       // O que veio do servidor. Registro com mudança local ainda na fila não é sobrescrito.
       for (const [tabela, regs] of Object.entries(r.registros || {})) {
         for (const reg of regs) {
           if (!(await DB.obter('fila', `${tabela}:${reg.id}`))) {
             if (tabela === 'usuarios') {
               const local = await DB.obter('usuarios', reg.id);
-              if (local && !reg.verificador && local.verificador) { reg.sal = local.sal; reg.verificador = local.verificador; }
+              if (local && !reg.verificador && local.verificador) { reg.sal = local.sal; reg.verificador = local.verificador; reg.separado = local.separado; }
             }
             await DB.gravar(tabela, reg);
             mudou = true;
@@ -114,16 +140,23 @@
         }
       }
       await DB.gravar('config', { id: chaveDesde, valor: r.ate || desde });
+      if (r.escopo !== undefined) await DB.gravar('config', { id: 'escopo', valor: r.escopo });
 
       // Mudanças no próprio usuário (nome, perfil, desativado).
       if (r.usuario) {
         const atual = Dados.sessao();
         if (r.usuario.ativo === false) { Dados.sair(); App.ir('#/login'); return; }
-        if (atual && atual.id === r.usuario.id && (atual.perfil !== r.usuario.perfil || atual.nome !== r.usuario.nome)) {
-          Dados.gravarSessao({ ...atual, perfil: r.usuario.perfil, nome: r.usuario.nome });
-          mudou = true;
+        if (atual && atual.id === r.usuario.id) {
+          const novo = { ...atual, ...Dados.dadosSessao(r.usuario) };
+          if (['nome', 'perfil', 'empresa_id', 'separado'].some((k) => (atual[k] || '') !== (novo[k] || ''))) {
+            Dados.gravarSessao(novo);
+            if (!(await DB.obter('fila', 'usuarios:' + r.usuario.id))) await DB.gravar('usuarios', r.usuario);
+            mudou = true;
+          }
         }
       }
+      // Usuário sem empresa: o servidor não processa nada; o que há para enviar espera.
+      if (r.sem_empresa) break;
 
       fila = await DB.listar('fila');
       if (!minhaFila(fila, s).some((x) => !x.erro)) break;
