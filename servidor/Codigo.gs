@@ -10,7 +10,7 @@
  *
  * Separação por empresa (empresa = estabelecimento). Liga quando existe um usuário GERAL
  * (menu Checklists > Definir o usuário Geral). A partir daí:
- *  - GERAL vê e faz tudo; só ele altera estabelecimentos e checklists, e liga cada usuário a uma empresa;
+ *  - GERAL vê e faz tudo; só ele altera estabelecimentos e os checklists dele (o ADMIN de empresa cria os próprios), e liga cada usuário a uma empresa;
  *  - ADMIN cuida dos usuários e das unidades da própria empresa, e avalia;
  *  - AVALIADOR só avalia, na própria empresa;
  *  - usuário sem empresa não recebe dados.
@@ -20,7 +20,7 @@
  * Depois de mudar este código: Implantar > Gerenciar implantações > editar (lápis) > Versão: Nova versão.
  */
 
-const VERSAO_SERVIDOR = '2026-12-05-empresas';
+const VERSAO_SERVIDOR = '2026-12-17-checklists-da-empresa';
 const ABAS = {
   usuarios: 'Usuarios',
   estabelecimentos: 'Estabelecimentos',
@@ -317,12 +317,15 @@ function ehAdmin_(u) { return u.perfil === 'ADMIN' || u.perfil === 'GERAL'; }
 function haSeparacao_(linhasUsuarios) { return linhasUsuarios.some((l) => l.reg.perfil === 'GERAL'); }
 
 /* Até onde o usuário enxerga. tudo = sem separação ou usuário GERAL.
- * Senão: só a empresa dele (vazia = não recebe nada) e os checklists liberados para ela. */
+ * Senão: só a empresa dele (vazia = não recebe nada), os checklists liberados para ela e os criados por ela. */
 function alcance_(u, ler) {
   const separado = haSeparacao_(ler('usuarios'));
   if (!separado || u.perfil === 'GERAL') return { separado, tudo: true, empresa: '', modelos: [] };
   const est = ler('estabelecimentos').map((l) => l.reg).find((e) => e.id === u.empresa_id);
-  return { separado, tudo: false, empresa: est ? est.id : '', modelos: est && Array.isArray(est.modelos) ? est.modelos.map(String) : [] };
+  if (!est) return { separado, tudo: false, empresa: '', modelos: [] };
+  const liberados = Array.isArray(est.modelos) ? est.modelos.map(String) : [];
+  const proprios = ler('modelos').map((l) => l.reg).filter((m) => m.empresa_id === est.id).map((m) => String(m.id));
+  return { separado, tudo: false, empresa: est.id, modelos: [...new Set(liberados.concat(proprios))] };
 }
 
 /* O usuário pode receber este registro? */
@@ -524,7 +527,9 @@ function conferir_(u, tabela, reg, atual, linhas, a, ler) {
       if (reg.estabelecimento_id !== a.empresa) falha_('A avaliação é de outra empresa.', 'permissao');
       const uni = ler('unidades').map((l) => l.reg).find((x) => x.id === reg.unidade_id);
       if (uni && uni.estabelecimento_id !== a.empresa) falha_('A unidade é de outra empresa.', 'permissao');
-      if (!atual && a.modelos.indexOf(String(reg.modelo_id)) < 0) falha_('Este checklist não está liberado para a sua empresa.', 'permissao');
+      // Checklist criado pela empresa neste mesmo envio ainda não está em a.modelos.
+      const proprio = () => ler('modelos').some((l) => l.id === String(reg.modelo_id) && l.reg.empresa_id === a.empresa);
+      if (!atual && a.modelos.indexOf(String(reg.modelo_id)) < 0 && !proprio()) falha_('Este checklist não está liberado para a sua empresa.', 'permissao');
     }
     if (!admin) {
       if (reg.usuario !== u.login) falha_('A avaliação é de outro usuário.', 'permissao');
@@ -555,9 +560,16 @@ function conferir_(u, tabela, reg, atual, linhas, a, ler) {
 
   if (!admin) falha_('Só o administrador altera cadastros.', 'permissao');
   if (!a.tudo) {
-    // Administrador de empresa: só as unidades (e áreas) da própria empresa.
-    if (tabela !== 'unidades') falha_('Estabelecimentos e checklists só o usuário Geral altera.', 'permissao');
-    if (reg.estabelecimento_id !== a.empresa) falha_('A unidade é de outra empresa.', 'permissao');
+    // Administrador de empresa: as unidades (e áreas) e os checklists criados pela própria empresa.
+    if (tabela === 'modelos') {
+      if (atual && atual.empresa_id !== a.empresa) falha_('Este checklist é do consultor. Use "Duplicar" para ter o da sua empresa.', 'permissao');
+      reg.empresa_id = a.empresa;
+    } else {
+      if (tabela !== 'unidades') falha_('Estabelecimentos só o usuário Geral altera.', 'permissao');
+      if (reg.estabelecimento_id !== a.empresa) falha_('A unidade é de outra empresa.', 'permissao');
+    }
+  } else if (tabela === 'modelos' && atual && atual.empresa_id) {
+    reg.empresa_id = atual.empresa_id; // o Geral edita, mas o checklist continua sendo da empresa
   }
   if (!String(reg.nome || '').trim()) falha_('Cadastro sem nome.');
   reg.autor = u.login;

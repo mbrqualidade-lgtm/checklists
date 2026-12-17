@@ -114,7 +114,7 @@
     ] },
     { titulo: 'Perfis e empresas', admin: true, blocos: [
       'Quando a separação por empresa está ligada, cada pessoa vê só o que é da própria empresa (o estabelecimento): unidades, checklists liberados e avaliações. O servidor bloqueia o resto.',
-      ['Avaliador: preenche as avaliações da empresa e vê a Evolução dela.', 'Administrador da empresa: além disso, cria e desativa usuários da própria empresa, troca senhas e cuida das unidades e áreas (inclusive o QR code).', 'Geral (o responsável pelo app): vê tudo; é o único que altera estabelecimentos e checklists, escolhe quais checklists cada empresa usa e liga cada usuário a uma empresa.'],
+      ['Avaliador: preenche as avaliações da empresa e vê a Evolução dela.', 'Administrador da empresa: além disso, cria e desativa usuários da própria empresa, troca senhas e cuida das unidades e áreas (inclusive o QR code) e cria checklists só da empresa.', 'Geral (o responsável pelo app): vê tudo; é o único que altera estabelecimentos e os checklists dele, escolhe quais checklists cada empresa usa e liga cada usuário a uma empresa.'],
       'Usuário sem empresa não recebe dados.',
     ] },
     { titulo: 'Estabelecimentos, checklists e cópia (responsável pelo app)', geral: true, blocos: [
@@ -127,6 +127,10 @@
       '"＋ Novo checklist" cria um do zero. "Duplicar" cria uma cópia para servir de base a outro (precisa de outro nome; a reincidência não passa de um checklist para outro). "Baixar" salva o checklist num arquivo; "Importar arquivo" traz um checklist de um arquivo.',
       'Cópia de segurança: em Cadastros > Cópia de segurança. "Baixar cópia completa" salva um arquivo com os cadastros, os checklists e todas as avaliações (sem senhas e sem fotos, que já ficam no Drive). As duas planilhas (.csv) abrem no Excel: uma linha por avaliação e uma linha por não conformidade ou observação. Faça uma vez por mês; o Início avisa quando passar de 30 dias. Guarde o arquivo fora do celular (computador, pen drive ou e-mail).',
       'Recuperar dados a partir da cópia não é feito pelo app: é um trabalho à parte, para não apagar nada da planilha por engano.',
+    ] },
+    { titulo: 'Checklists da empresa (administrador)', admin: true, blocos: [
+      'Em Cadastros > Checklists, "＋ Novo checklist" cria um checklist só da sua empresa. "Duplicar" num checklist do consultor faz uma cópia da empresa, que você pode mudar; o original não muda.',
+      'Só os checklists da própria empresa podem ser editados ou desativados. Use ▲ ▼ para mudar a ordem, "＋ Pergunta nesta seção" e "＋ Seção" para acrescentar, e toque em "Salvar checklist" no fim. O novo já aparece na "Nova avaliação".',
     ] },
     { titulo: 'Unidades e usuários (administrador)', admin: true, blocos: [
       'Unidades e áreas: em Cadastros > Unidades e áreas ficam o estabelecimento e suas unidades. Em cada unidade, as áreas (uma por linha) são os locais da loja que aparecem na NC e organizam o relatório.',

@@ -155,7 +155,7 @@
   /* ---------- tela ---------- */
   App.registrar('cadastros', async (aba = 'unidades') => {
     const abas = [['unidades', 'Unidades e áreas'], ['modelos', 'Checklists'], ['usuarios', 'Usuários'], ['copia', 'Cópia de segurança']]
-      .filter(([id]) => Dados.veTudo() || id === 'unidades' || id === 'usuarios');
+      .filter(([id]) => Dados.veTudo() || id === 'unidades' || id === 'usuarios' || (id === 'modelos' && Dados.podeCriarModelo()));
     if (!abas.some(([id]) => id === aba)) aba = 'unidades';
     const conteudo = aba === 'modelos' ? await telaModelos() : aba === 'usuarios' ? await telaUsuarios() : aba === 'copia' ? await Copia.tela() : await telaUnidades();
     return h('div', { class: 'pagina' },
@@ -230,7 +230,8 @@
     const [ests, unis, mods] = await Promise.all([Dados.listar('estabelecimentos'), Dados.listar('unidades'), Dados.listar('modelos')]);
     const geral = Dados.veTudo();
     const separado = !!Dados.sessao().separado;
-    const checklists = U.ordenar(mods.filter((m) => m.ativo !== false), 'nome');
+    // Os criados por uma empresa já valem para ela e não são liberados para outras.
+    const checklists = U.ordenar(mods.filter((m) => m.ativo !== false && !m.empresa_id), 'nome');
     const editarEst = (e = {}) => formulario(e.id ? 'Editar estabelecimento' : 'Novo estabelecimento', [
       { nome: 'nome', rotulo: 'Nome do estabelecimento', valor: e.nome },
       { nome: 'logo', rotulo: 'Logo (sai no relatório)', tipo: 'logo', valor: e.logo },
@@ -286,6 +287,9 @@
 
   async function telaModelos() {
     const mods = U.ordenar(await Dados.listar('modelos'), 'nome');
+    const geral = Dados.veTudo();
+    const empresas = geral ? await Dados.listar('estabelecimentos') : [];
+    const dono = (m) => (!m.empresa_id ? (geral ? '' : 'do consultor') : geral ? 'de ' + ((empresas.find((e) => e.id === m.empresa_id) || {}).nome || 'empresa') : 'da sua empresa');
     const arquivo = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
       const f = e.target.files[0];
       e.target.value = '';
@@ -299,24 +303,26 @@
     } });
     return h('div', null,
       h('p', { class: 'dica' }, 'Edite as perguntas, os pesos e as seções aqui mesmo ("Editar"), ou crie um checklist novo. Avaliações já começadas guardam a versão com que foram abertas.'),
+      geral ? null : h('p', { class: 'dica' }, 'Os checklists que você criar valem só para a sua empresa. Os do consultor não podem ser alterados: use "Duplicar" para partir de um deles.'),
       h('div', { class: 'botoes' },
         h('button', { class: 'btn primario', onclick: () => App.ir('#/modelo/novo') }, '＋ Novo checklist'),
-        h('button', { class: 'btn secundario', onclick: () => arquivo.click() }, 'Importar arquivo (.json)'), arquivo),
+        geral ? h('button', { class: 'btn secundario', onclick: () => arquivo.click() }, 'Importar arquivo (.json)') : null, geral ? arquivo : null),
       mods.length ? h('div', { class: 'lista' }, mods.map((m) => {
         const itens = m.secoes.reduce((a, s) => a + s.itens.length, 0);
         return h('div', { class: 'cartao linha-cad' + (m.ativo === false ? ' inativo' : '') },
           h('div', null,
             h('strong', null, m.nome), m.ativo === false ? h('span', { class: 'etiqueta' }, 'inativo') : null,
+            dono(m) ? h('span', { class: 'etiqueta' }, dono(m)) : null,
             h('small', null, `${m.secoes.length} seções · ${itens} perguntas${Nota.temPeso(m) ? ' · nota com e sem peso' : ''}${m.versao ? ' · ' + m.versao : ''}`)),
           h('div', { class: 'acoes-modelo' },
-            h('button', { class: 'btn secundario pequeno', onclick: () => App.ir(`#/modelo/${encodeURIComponent(m.id)}`) }, 'Editar'),
+            Dados.podeEditarModelo(m) ? h('button', { class: 'btn secundario pequeno', onclick: () => App.ir(`#/modelo/${encodeURIComponent(m.id)}`) }, 'Editar') : null,
             h('button', { class: 'link', onclick: () => EditorModelo.duplicar(m) }, 'Duplicar'),
-            h('button', { class: 'link', onclick: () => EditorModelo.baixar(m) }, 'Baixar'),
-            h('button', { class: 'link', onclick: async () => {
+            geral ? h('button', { class: 'link', onclick: () => EditorModelo.baixar(m) }, 'Baixar') : null,
+            Dados.podeEditarModelo(m) ? h('button', { class: 'link', onclick: async () => {
               m.ativo = m.ativo === false;
               await Dados.salvar('modelos', m);
               App.mostrar();
-            } }, m.ativo === false ? 'Reativar' : 'Desativar')));
+            } }, m.ativo === false ? 'Reativar' : 'Desativar') : null));
       })) : h('p', { class: 'vazio' }, 'Nenhum modelo importado.'));
   }
 

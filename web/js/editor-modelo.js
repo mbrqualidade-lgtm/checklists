@@ -1,4 +1,5 @@
 /* Editor de checklist dentro do app (pedido do Marcelo em 27/11/2026). Só administrador.
+ * O administrador de empresa cria e edita só os checklists da própria empresa (pedido de 17/12/2026).
  * Rota #/modelo/<id> (editar) ou #/modelo/novo.
  *
  * - Muda nome, orientação, trava, seções (nome, ordem) e perguntas (texto, peso, ajuda, obrigatória, ordem, seção).
@@ -21,6 +22,9 @@
   const copia = (x) => JSON.parse(JSON.stringify(x));
   const novoId = () => 'p' + U.uuid().slice(0, 8);
 
+  /* Rascunho separado por empresa: num aparelho dividido, uma não vê o que a outra deixou sem salvar. */
+  const chaveDe = (id) => 'rascunho-modelo:' + (Dados.limitado() ? Dados.sessao().empresa_id + ':' : '') + id;
+
   function prepararIds(m) {
     for (const s of m.secoes) for (const it of s.itens) if (!it.id) it.id = Nota.chaveItem(it);
   }
@@ -41,7 +45,8 @@
     const novo = id === 'novo';
     const salvo = novo ? null : await Dados.obter('modelos', id);
     if (!novo && !salvo) throw new Error('Checklist não encontrado.');
-    const chaveRascunho = 'rascunho-modelo:' + (novo ? 'novo' : id);
+    if (!(novo ? Dados.podeCriarModelo() : Dados.podeEditarModelo(salvo))) throw new Error('Você não pode alterar este checklist.');
+    const chaveRascunho = chaveDe(novo ? 'novo' : id);
     const rascunho = await DB.obter('config', chaveRascunho);
     let m = rascunho ? rascunho.valor : (novo ? vazio() : copia(salvo));
     prepararIds(m);
@@ -208,23 +213,24 @@
 
     desenhar();
     return raiz;
-  }, { geral: true });
+  }, { admin: true });
 
   /* Cópia de um checklist (outro nome; as perguntas mantêm a identidade, mas o histórico só liga
    * avaliações do mesmo checklist). */
   async function duplicar(m) {
     const c = copia(m);
     delete c.servidor_em;
+    delete c.empresa_id; // a cópia é de quem copiou
     prepararIds(c);
     c.id = U.uuid();
     const nomes = (await Dados.listar('modelos')).map((x) => x.nome);
     let nome = m.nome + ' (cópia)', k = 2;
     while (nomes.includes(nome)) nome = `${m.nome} (cópia ${k++})`;
     c.nome = nome;
-    if (await DB.obter('config', 'rascunho-modelo:novo') &&
+    if (await DB.obter('config', chaveDe('novo')) &&
       !(await U.confirmar('Há um checklist novo sem salvar', 'Ele será substituído por esta cópia.', 'Substituir', true))) return;
     // Ainda não existe como cadastro: o editor abre como "novo" a partir do rascunho; só vira cadastro ao Salvar.
-    await DB.gravar('config', { id: 'rascunho-modelo:novo', valor: c, quando: new Date().toISOString(), copia_de: m.nome });
+    await DB.gravar('config', { id: chaveDe('novo'), valor: c, quando: new Date().toISOString(), copia_de: m.nome });
     App.ir('#/modelo/novo');
   }
 

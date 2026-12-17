@@ -75,6 +75,11 @@
   function limitado(s = sessao()) { return !!s && !!s.separado && s.perfil !== 'GERAL'; }
   function ehAdmin() { const s = sessao(); return !!(s && (s.perfil === 'ADMIN' || s.perfil === 'GERAL')); }
 
+  /* Criar checklist: quem vê tudo, ou o administrador de uma empresa (o dele fica só na empresa). */
+  function podeCriarModelo(s = sessao()) { return veTudo(s) || (!!s && s.perfil === 'ADMIN' && !!s.empresa_id); }
+  /* Alterar: quem vê tudo altera qualquer um; o administrador da empresa, só os da empresa. */
+  function podeEditarModelo(m, s = sessao()) { return veTudo(s) || (podeCriarModelo(s) && m.empresa_id === s.empresa_id); }
+
   /* Registros que o usuário conectado pode ver (o aparelho pode ter sobra de outro usuário). */
   async function filtro(tabela) {
     const s = sessao();
@@ -86,7 +91,7 @@
     if (tabela === 'modelos') {
       const est = emp ? await DB.obter('estabelecimentos', emp) : null;
       const liberados = (est && est.modelos) || [];
-      return (x) => liberados.includes(x.id);
+      return (x) => liberados.includes(x.id) || (!!emp && x.empresa_id === emp);
     }
     return null;
   }
@@ -199,6 +204,7 @@
   /* ---------- gravação genérica ---------- */
   async function salvar(tabela, reg) {
     if (!reg.id) reg.id = U.uuid();
+    if (tabela === 'modelos' && limitado()) reg.empresa_id = sessao().empresa_id;
     reg.autor = (sessao() || {}).login || reg.autor || '';
     reg.alterado = new Date().toISOString(); // uso interno (sincronização); a tela não mostra data/hora da autoria
     await DB.gravar(tabela, reg);
@@ -211,7 +217,7 @@
 
   raiz.Dados = {
     SENHA_MIN, erroSenha, sessao, gravarSessao, sair, ehAdmin, semToken, aparelho,
-    separado, dadosSessao, veTudo, limitado,
+    separado, dadosSessao, veTudo, limitado, podeCriarModelo, podeEditarModelo,
     temUsuarios, criarUsuario, primeiroAdmin, entrar, trocarSenha, salvar,
     listar, obter,
   };
